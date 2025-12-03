@@ -1,288 +1,127 @@
 import { test, expect } from '@playwright/test';
 import { HomePage } from '../pages/home.page';
 
-test.describe('Travel Platform Homepage - 10 Test Cases', () => {
-    let homePage: HomePage;
+test.describe('Home Page - Test Suite Completo', () => {
 
-    test.beforeEach(async ({ page }) => {
-        homePage = new HomePage(page);
-        await homePage.navigateToHome();
-    });
-
-    /**
-     * TC-001: Verificar carregamento correto da página home e elementos visuais
-     */
-    test('TC-001: Should load homepage correctly with all main elements', async ({
-        page,
-    }) => {
-        // Verificar URL
-        expect(page.url()).toContain(homePage.HOME_URL);
-
-        // Verificar logo
-        const logoVisible = await homePage.verifyElementVisible(homePage.logoLink);
-        expect(logoVisible).toBeTruthy();
-
-        // Verificar menu de navegação
-        const searchMenuVisible = await homePage.verifyElementVisible(
-            homePage.searchMenu
-        );
-        expect(searchMenuVisible).toBeTruthy();
-
-        // Verificar página carregada completamente
-        await expect(page.locator('text=Welcome to Travel Platform ski HOLIDAYS')).toBeVisible();
-    });
-
-    /**
-     * TC-002: Testar navegação do menu principal (7 menus)
-     */
-    test('TC-002: Should navigate through all main menu items', async () => {
-        // Test SEARCH menu
-        await homePage.clickSearchMenu();
-        expect(await homePage.verifyPageLoaded(homePage.SKI_HOLIDAYS_URL)).toBeTruthy();
-        await homePage.navigateToHome();
-
-        // Test SKI HOLIDAYS menu
-        await homePage.clickSkiHolidaysMenu();
-        expect(await homePage.verifyPageLoaded(homePage.SKI_HOLIDAYS_URL)).toBeTruthy();
-        await homePage.navigateToHome();
-
-        // Test SKI DESTINATIONS menu
-        await homePage.clickSkiDestinationsMenu();
-        expect(await homePage.verifyPageLoaded(homePage.SKI_DESTINATIONS_URL)).toBeTruthy();
-        await homePage.navigateToHome();
-
-        // Test SKI DEALS menu
-        await homePage.clickSkiDealsMenu();
-        expect(await homePage.verifyPageLoaded(homePage.SKI_DEALS_URL)).toBeTruthy();
-        await homePage.navigateToHome();
-
-        // Test SNOW REPORTS menu
-        await homePage.clickSnowReportsMenu();
-        expect(await homePage.verifyPageLoaded(homePage.SNOW_REPORTS_URL)).toBeTruthy();
-        await homePage.navigateToHome();
-
-        // Test SKI BLOG & GUIDES menu
-        await homePage.clickSkiBlogMenu();
-        expect(await homePage.verifyPageLoaded(homePage.SKI_BLOG_URL)).toBeTruthy();
-        await homePage.navigateToHome();
-
-        // Test ENQUIRE menu
-        await homePage.clickEnquireMenu();
-        expect(await homePage.verifyPageLoaded(homePage.ENQUIRE_URL)).toBeTruthy();
-    });
-
-     /**
-   * TC-003: Testar carrossel de promoções (Previous/Next buttons)
-   */
-  test('TC-003: Should navigate carousel correctly with Next button', async ({
-    page,
-  }) => {
-    // Verificar que carrossel existe
-    const carouselIndicators = await homePage.getCarouselIndicatorCount();
-    expect(carouselIndicators).toBeGreaterThan(0);
-
-    // Obter texto inicial do carrossel
-    const initialText = await page.locator('[class*="carousel"] text').first().textContent();
-    expect(initialText).toBeTruthy();
-
-    // Clicar no botão Next
-    await homePage.clickCarouselNext();
-
-    // Verificar que o conteúdo mudou
-    const updatedText = await page.locator('[class*="carousel"] text').first().textContent();
-    expect(updatedText).not.toEqual(initialText);
+  test.beforeEach(async ({ page }) => {
+    const home = new HomePage(page);
+    await home.navigate();
+    await home.closePromoIfVisible();
   });
 
-  /**
-   * TC-004: Testar formulário de busca com filtros completos
-   */
-  test('TC-004: Should search ski holidays with multiple filters', async ({ page }) => {
-    // Preencher formulário de busca
-    await homePage.fillSearchForm(
-      'France',
-      'FR', // France option value
-      '1602', // Alpe d'Huez resort code
-      '3', // 3 Adults
-      '2' // 2 Children
-    );
+  // ===========================
+  // 1️⃣ Teste: Validar header
+  // ===========================
+  test('Validar elementos principais do header', async ({ page }) => {
+    const home = new HomePage(page);
 
-    // Clicar no botão Search
-    await homePage.clickSearchButton();
+    await expect(home.logoLink).toBeVisible();
+    await expect(home.buyLink).toBeVisible();
+    await expect(home.rentLink).toBeVisible();
+    await expect(home.servicesLink).toBeVisible();
+  });
 
-    // Verificar que fomos redirecionados para página de resultados
-    expect(page.url()).toContain('/ski-holidays?');
-    expect(page.url()).toContain('country=FR');
-    expect(page.url()).toContain('ad=3');
-    expect(page.url()).toContain('ch=2');
+  // ===========================
+  // 2️⃣ Teste: Validar footer
+  // ===========================
+  test('Validar links do footer', async ({ page }) => {
+    const home = new HomePage(page);
 
-    // Verificar que resultados foram encontrados
-    const resultsText = await homePage.getSearchResults();
+    await expect(home.footerFranceLink).toBeVisible();
+    await expect(home.skiChaletsLink).toBeVisible();
+  });
+
+  // ===========================
+  // 3️⃣ Teste: Pesquisa simples
+  // ===========================
+  test('Pesquisar por "Lisbon" e validar resultados', async ({ page }) => {
+    const home = new HomePage(page);
+
+    await home.searchFor('Lisbon');
+
+    const resultsText = await home.getSearchResults();
     expect(resultsText).toContain('properties found');
-
-    // Verificar que há pelo menos 1 resultado
-    await expect(page.locator('text=properties found')).toBeVisible();
   });
 
-  /**
-   * TC-005: Testar botões CTA (Call To Action)
-   */
-  test('TC-005: Should navigate to correct pages with CTA buttons', async ({
-    page,
-  }) => {
-    // Test GET IN TOUCH button
-    await homePage.clickGetInTouch();
-    expect(await homePage.verifyPageLoaded(homePage.ENQUIRE_URL)).toBeTruthy();
-    expect(await homePage.verifyPageTitle('Enquire')).toBeTruthy();
-    await homePage.navigateToHome();
+  // ===========================
+  // 4️⃣ Teste: Fechar mensagem promo
+  // ===========================
+  test('Fechar mensagem promocional se visível', async ({ page }) => {
+    const home = new HomePage(page);
 
-    // Test FIND OUT MORE button
-    await homePage.clickFindOutMore();
-    expect(page.url()).toContain('/about');
-    await homePage.navigateToHome();
+    await home.closePromoIfVisible();
 
-    // Test SIGN ME UP button
-    await homePage.clickSignMeUp();
-    expect(page.url()).toContain('example.com');
+    const visible = await home.promoMessage.isVisible().catch(() => false);
+    expect(visible).toBeFalsy();
   });
 
-  /**
-   * TC-006: Testar links de cards de destinos
-   */
-  test('TC-006: Should navigate to destination pages with destination cards', async ({
-    page,
-  }) => {
-    // Test FRANCE card
-    await homePage.clickFranceCard();
-    expect(await homePage.verifyPageLoaded(homePage.FRANCE_RESORTS_URL)).toBeTruthy();
-    await expect(page.locator('text=FRANCE SKI HOLIDAYS')).toBeVisible();
-    await homePage.navigateToHome();
+  // ===========================
+  // 5️⃣ Teste: Navegar para BUY
+  // ===========================
+  test('Clicar no link Buy e validar URL', async ({ page }) => {
+    const home = new HomePage(page);
 
-    // Test AUSTRIA card
-    await homePage.clickAustriaCard();
-    expect(await homePage.verifyPageLoaded(homePage.AUSTRIA_RESORTS_URL)).toBeTruthy();
-    await expect(page.locator('text=AUSTRIA SKI')).toBeVisible();
-    await homePage.navigateToHome();
+    await home.buyLink.click();
 
-    // Test ITALY card
-    await homePage.clickItalyCard();
-    expect(page.url()).toContain('/ski-resorts/italy');
-    await homePage.navigateToHome();
-
-    // Test ANDORRA card
-    await homePage.clickAndorraCard();
-    expect(page.url()).toContain('/ski-resorts/andorra');
+    const result = await home.verifyPageLoaded('/buy');
+    expect(result).toBe(true);
   });
 
-  /**
-   * TC-007: Testar responsividade da página e elementos visuais
-   */
-  test('TC-007: Should display responsive layout with all elements visible', async ({
-    page,
-  }) => {
-    // Verificar que elementos principais estão visíveis
-    const mainElements = [
-      homePage.logoLink,
-      homePage.searchMenu,
-      homePage.skiHolidaysMenu,
-      homePage.carouselNextButton,
-      homePage.getInTouchButton,
-      homePage.signMeUpButton,
-    ];
+  // ===========================
+  // 6️⃣ Teste: Navegar para Rent
+  // ===========================
+  test('Clicar no link Rent e validar URL', async ({ page }) => {
+    const home = new HomePage(page);
 
-    for (const element of mainElements) {
-      const isVisible = await homePage.verifyElementVisible(element);
-      expect(isVisible).toBeTruthy();
-    }
+    await home.rentLink.click();
 
-    // Verificar viewport
-    const viewport = page.viewportSize();
-    expect(viewport?.width).toBeGreaterThan(0);
-    expect(viewport?.height).toBeGreaterThan(0);
+    const result = await home.verifyPageLoaded('/rent');
+    expect(result).toBe(true);
   });
 
-  /**
-   * TC-008: Testar links do footer
-   */
-  test('TC-008: Should navigate correctly with footer links', async ({
-    page,
-  }) => {
-    // Scroll para o footer
-    await homePage.scrollToElement(homePage.footerFranceLink);
+  // ===========================
+  // 7️⃣ Teste: Navegar About Us
+  // ===========================
+  test('Clicar em About Us e validar URL', async ({ page }) => {
+    const home = new HomePage(page);
 
-    // Test FRANCE footer link
-    await homePage.clickFooterFranceLink();
-    expect(await homePage.verifyPageLoaded(homePage.FRANCE_RESORTS_URL)).toBeTruthy();
-    await homePage.navigateToHome();
+    await home.aboutUsLink.click();
 
-    // Scroll para o footer novamente
-    await homePage.scrollToElement(homePage.skiChaletsLink);
-
-    // Test SKI CHALETS link
-    await homePage.clickSkiChaletsLink();
-    expect(await homePage.verifyPageLoaded(homePage.SKI_CHALETS_URL)).toBeTruthy();
+    const result = await home.verifyPageLoaded('/about-us');
+    expect(result).toBe(true);
   });
 
-  /**
-   * TC-009: Testar validação dos campos de entrada
-   */
-  test('TC-009: Should validate search form input fields correctly', async ({
-    page,
-  }) => {
-    // Verificar que dropdowns têm múltiplas opções
-    const adultsOptions = await homePage.adultsSelect.locator('option').count();
-    expect(adultsOptions).toBeGreaterThan(5); // Pelo menos 5+ opções
+  // ===========================
+  // 8️⃣ Teste: Validar campo de pesquisa
+  // ===========================
+  test('Validar que o input de pesquisa está visível', async ({ page }) => {
+    const home = new HomePage(page);
 
-    const childrenOptions = await homePage.childrenSelect.locator('option').count();
-    expect(childrenOptions).toBeGreaterThan(3); // Pelo menos 3+ opções
-
-    // Selecionar diferentes valores
-    await homePage.adultsSelect.selectOption('4');
-    const adultsValue = await homePage.adultsSelect.inputValue();
-    expect(adultsValue).toContain('4');
-
-    await homePage.childrenSelect.selectOption('2');
-    const childrenValue = await homePage.childrenSelect.inputValue();
-    expect(childrenValue).toContain('2');
-
-    // Verificar input de propriedades aceita texto
-    await homePage.searchPropertiesInput.fill('Test Property');
-    const inputValue = await homePage.searchPropertiesInput.inputValue();
-    expect(inputValue).toBe('Test Property');
+    await expect(home.searchInput).toBeVisible();
   });
 
-  /**
-   * TC-010: Testar links internos (categorias de holidays)
-   */
-  test('TC-010: Should navigate to internal category pages correctly', async ({
-    page,
-  }) => {
-    // Test SKI CHALETS link
-    await homePage.clickSkiChaletsLink();
-    expect(await homePage.verifyPageLoaded(homePage.SKI_CHALETS_URL)).toBeTruthy();
-    await expect(page.locator('text=SKI CHALET HOLIDAYS')).toBeVisible();
+  // ===========================
+  // 9️⃣ Teste: Digitação no campo de busca
+  // ===========================
+  test('Escrever no campo de busca e verificar que preencheu', async ({ page }) => {
+    const home = new HomePage(page);
 
-    // Verificar que resultados foram encontrados
-    await expect(page.locator('text=results')).toBeVisible();
+    await home.searchInput.fill('Porto');
+
+    await expect(home.searchInput).toHaveValue('Porto');
   });
 
-  /**
-   * TC-001.1: Teste adicional - Verificar que página tem título correto
-   */
-  test('TC-001.1: Should have correct page title', async ({ page }) => {
-    expect(await homePage.verifyPageTitle('Home of Ski Holidays')).toBeTruthy();
+  // ===========================
+  // 🔟 Teste: Validar se resultados aparecem após pesquisa
+  // ===========================
+  test('Pesquisar e validar que os resultados aparecem', async ({ page }) => {
+    const home = new HomePage(page);
+
+    await home.searchFor('Coimbra');
+
+    const results = await home.getSearchResults();
+
+    expect(results.length).toBeGreaterThan(0);
   });
 
-  /**
-   * TC-002.1: Teste adicional - Verificar que logo leva à home
-   */
-  test('TC-002.1: Should navigate to home when clicking logo', async ({ page }) => {
-    // Navegar para outra página
-    await homePage.clickSearchMenu();
-    expect(page.url()).not.toContain(homePage.HOME_URL);
-
-    // Clicar no logo para voltar
-    await homePage.logoLink.click();
-    await page.waitForURL(homePage.HOME_URL);
-    expect(await homePage.verifyPageLoaded(homePage.HOME_URL)).toBeTruthy();
-  });
 });
