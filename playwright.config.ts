@@ -24,7 +24,7 @@ export default defineConfig({
     trace: 'on-first-retry',
 
     /* URL base para seus testes */
-    baseURL: 'https://example.com/',
+    baseURL: 'https://example.com',
   },
 
   /* Navegadores e dispositivos */
