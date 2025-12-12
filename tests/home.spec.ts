@@ -13,7 +13,7 @@ test.describe('Home Page', () => {
   // ===========================
   // Teste 1: Validar Logo da Travel Platform
   // ===========================
-  test.only('Validar Logo da Travel Platform', async ({ page }) => {
+  test('Validar Logo da Travel Platform', async ({ page }) => {
     const home = new HomePage(page);
 
     await home.validateLogo()
@@ -22,11 +22,10 @@ test.describe('Home Page', () => {
   // ===========================
   // Teste 2: Validar Menu de Navegação Principal
   // ===========================
-  test.only('Validar Menu e o SubMenu da Navegação Principal', async ({ page }) => {
+  test('Validar Menu e o SubMenu da Navegação Principal', async ({ page }) => {
     const home = new HomePage(page);
 
-    await home.validateMenuNavigation();
-    await home.validateSubMenuNavigation();
+    await home.validateMenuAndSubMenuNavigation()
   });
 
   // ===========================
