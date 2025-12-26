@@ -1,3 +1,11 @@
 {
-  "introText": "Texto de introdução do formulário"
+  "introText": "Texto de introdução do formulário",
+  "invalidEmailText": "Please enter a valid email address",
+  "emptyEmailText": "The Email field is required.",
+  "invalidPhoneText": "Please enter a valid phone number",
+  "emptyPhoneText": "The phone number field is required",
+  "invalidNameText": "Invalid character(s) entered. Please try again.",
+  "emptyFirstNameText": "The First Name field is required.",
+  "emptyLastNameText": "The Last Name field is required."
+
 }
