@@ -1,4 +1,4 @@
-# travel-platform-playwright-ts
+# Travel-platform-playwright-ts
 End-to-end QA project including automated tests for search and booking flows on Travel Platform's demo holiday website using Playwright + TypeScript.
 
 🏔️ **Automated QA Project – Travel Platform**
