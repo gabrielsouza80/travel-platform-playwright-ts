@@ -1,5 +1,5 @@
 # travel-platform-playwright-ts
-End-to-end QA project including automated tests for search and booking flows on Travel Platform's demo holiday website using Playwright + TypeScript.
+End-to-end QA project for Travel Platform's public production website using Playwright and TypeScript.
 
 🏔️ **Automated QA Project – Travel Platform**
 This repository presents an end-to-end QA case study based on the holiday booking website **Travel Platform**:  
@@ -16,19 +16,27 @@ Demonstrate the ability to plan, organize, and execute **automated end-to-end te
 ✅ Implemented Page Object Model (POM) for maintainable automation  
 🧠 Defined test scenarios for the main user flows (search, filter, results, booking)  
 🧾 Wrote automated test cases covering both positive and boundary scenarios  
-🔍 Executed tests with screenshots and HTML reports  
-🐞 Validated core functionality without performing real purchases (production environment)  
+🔍 Reviewed the live DOM through Playwright MCP and updated selectors and assertions on 12 June 2026
+🐞 Validated public functionality without submitting enquiries, creating bookings, or making payments
 📄 Structured documentation for technical and non-technical readers
 
 ---
 
 ## 🧪 Test Coverage
 - Homepage loading and UI elements validation  
-- Search for holidays by destination, dates, and number of guests  
-- Apply filters (price range, resort, ratings)  
+- Header, footer, favourites, customer portal, reviews, trust seals, and social links
+- Search for holidays by duration, destination, and number of guests
+- Apply accommodation, board, rating, feature, ski area, and resort filters
 - Results page validation and navigation  
-- Holiday detail page validation  
-- Start booking process without finalizing payment  
+- Enquiry form field and client-side validation
+
+The active suites cover public, read-only flows. Legacy booking page objects remain in the repository but are not part of the active test suites because the target is a production site.
+
+## Production Safety
+- Tests use normal Playwright interactions. The project does not implement stealth, CAPTCHA bypass, fingerprint spoofing, or anti-bot evasion.
+- Execution is serialized with one worker and no automatic retries to keep production traffic predictable.
+- Do not use real customer data. Do not submit enquiry, booking, login, or payment forms.
+- Selectors and expected content were checked against the live site through MCP on 12 June 2026 and may require maintenance when the site changes.
 
 ---
 
@@ -45,13 +53,15 @@ Demonstrate the ability to plan, organize, and execute **automated end-to-end te
 ```
 ├── tests/ # End-to-end test scripts
 │ ├── search.spec.ts
-│ ├── filters.spec.ts
-│ ├── booking.spec.ts
+│ ├── home.spec.ts
+│ ├── home.mobile.spec.ts
+│ ├── components.spec.ts
+│ └── enquire.spec.ts
 ├── pages/ # Page Objects
 │ ├── home.page.ts
 │ ├── search.page.ts
-│ ├── results.page.ts
-│ ├── holiday.page.ts
+│ ├── components.page.ts
+│ └── enquire.page.ts
 ├── playwright.config.ts # Playwright configuration
 ├── package.json # Node.js project dependencies
 ├── tsconfig.json # TypeScript configuration

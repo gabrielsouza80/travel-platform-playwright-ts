@@ -1,8 +1,6 @@
 import { expect, Page, Locator } from '@playwright/test';
 import { HelperBase } from './utils/HelperBase';
-import config from '../playwright.config';
 import {
-  generateTitle,
   generateFirstName,
   generateLastName,
   generateEmail,
@@ -16,7 +14,6 @@ export class EnquirePage extends HelperBase {
   constructor(page: Page) { super(page) }
 
   // Contact Details section
-  readonly titleSelect: Locator = this.page.locator('#Title');
   readonly firstNameInput: Locator = this.page.locator('#FirstName');
   readonly lastNameInput: Locator = this.page.locator('#LastName');
   readonly emailInput: Locator = this.page.locator('#Email');
@@ -34,49 +31,29 @@ export class EnquirePage extends HelperBase {
   // Submit button
   readonly enquireButton: Locator = this.page.locator('#ab-track-enquire');
 
-  readonly subFooterLinks: Locator = this.page.locator('.sob-footer-links-container');
-
-
   async navigateAndAcceptCookies(): Promise<void> {
-    await this.page.goto('/enquire', { waitUntil: 'load' });
-      try {
-        const timeout = (config as any)?.timeout ?? 5000;
-        await this.page.waitForLoadState('networkidle', { timeout });
-      } catch {
-        // networkidle may never occur (analytics, long-polling). Continue and
-        // wait for a key element to be visible so tests proceed deterministically.
-      }
+    await super.navigateAndAcceptCookies('/enquire');
   }
 
-  async isPageLoaded(): Promise<boolean> {
-    const timeout = (config as any)?.timeout ?? 5000;
-    try {
-      // Ensure all mandatory fields are visible
-      const visibleChecks = await Promise.all([
-        this.firstNameInput.isVisible({ timeout }).catch(() => false),
-        this.lastNameInput.isVisible({ timeout }).catch(() => false),
-        this.emailInput.isVisible({ timeout }).catch(() => false),
-        this.phoneNumberInput.isVisible({ timeout }).catch(() => false),
-        this.subFooterLinks.isVisible({ timeout }).catch(() => false),
-      ]);
-      if (!visibleChecks.every(Boolean)) return false;
+  async assertPageLoaded(): Promise<void> {
+    await expect(this.page).toHaveURL(/\/enquire(?:[/?#]|$)/);
 
-      // Ensure all mandatory fields are enabled
-      const enabledChecks = await Promise.all([
-        this.firstNameInput.isEnabled().catch(() => false),
-        this.lastNameInput.isEnabled().catch(() => false),
-        this.emailInput.isEnabled().catch(() => false),
-        this.phoneNumberInput.isEnabled().catch(() => false),
-      ]);
-
-      return enabledChecks.every(Boolean);
-    } catch {
-      return false;
+    for (const field of [
+      this.firstNameInput,
+      this.lastNameInput,
+      this.emailInput,
+      this.phoneCountryCodeSelect,
+      this.phoneNumberInput,
+      this.adultsSelect,
+      this.childrenSelect,
+      this.enquireButton,
+    ]) {
+      await expect(field).toBeVisible();
+      await expect(field).toBeEnabled();
     }
   }
 
   async fillAllMandatoryFields(): Promise<void> {
-    const title = generateTitle();
     const firstName = generateFirstName();
     const lastName = generateLastName();
     const email = generateEmail();
@@ -85,7 +62,6 @@ export class EnquirePage extends HelperBase {
     const adults = generateAdultsCount();
     const children = generateChildrenCount();
 
-    await this.titleSelect.selectOption({ label: title });
     await this.firstNameInput.fill(firstName);
     await this.lastNameInput.fill(lastName);
     await this.emailInput.fill(email);
@@ -97,9 +73,6 @@ export class EnquirePage extends HelperBase {
 
   async fillField(fieldName: string, value: string): Promise<void> {
     switch (fieldName) {
-      case 'title':
-        await this.titleSelect.selectOption({ label: value });
-        break;
       case 'firstName':
         await this.firstNameInput.fill(value);
         break;
@@ -124,6 +97,22 @@ export class EnquirePage extends HelperBase {
       default:
         throw new Error(`Unknown field: ${fieldName}`);
     }
+  }
+
+  async assertMandatoryFieldsArePopulated(): Promise<void> {
+    for (const field of [
+      this.firstNameInput,
+      this.lastNameInput,
+      this.emailInput,
+      this.phoneNumberInput,
+    ]) {
+      await expect(field).not.toHaveValue('');
+    }
+
+    await expect(this.phoneCountryCodeSelect).not.toHaveValue('');
+    await expect(this.adultsSelect).not.toHaveValue('');
+    await expect(this.childrenSelect).not.toHaveValue('');
+    await expect(this.enquireButton).toBeEnabled();
   }
 
   async clearField(fieldName: string): Promise<void> {
@@ -164,14 +153,10 @@ export class EnquirePage extends HelperBase {
   }
 
 
-  async validateMandatoryFieldsErrorMessage(expectedMessages: Record<string, string>) {
-    const fields = Object.keys(expectedMessages);
-    await Promise.all(fields.map(async field => {
-      const err = await this.getErrorMessageForField(field);
-      expect(err).not.toBeNull();
-      expect((err || '').trim().length).toBeGreaterThan(0);
-      expect((err || '')).toContain(expectedMessages[field]);
-    }));
+  async validateMandatoryFieldsErrorMessage(expectedMessages: Record<string, string>): Promise<void> {
+    for (const [field, expectedMessage] of Object.entries(expectedMessages)) {
+      await expect(this.page.locator(`[data-valmsg-for="${field}"]`)).toHaveText(expectedMessage);
+    }
   }
 
   async getErrorMessageForField(fieldName: string): Promise<string | null> {

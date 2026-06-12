@@ -4,17 +4,11 @@ import testData from './fixtures/testdata.json';
 // ================================================================
 // Test Suite: Home Page Mobile
 // ================================================================
-// NOTE: blockSleeknote() is now available in HelperBase and inherited by all page objects
-
 test.describe('Home Page Mobile', () => {
 
   // BEFORE EACH - Configure mobile viewport and navigate
   test.beforeEach(async ({ pm }) => {
     const page = pm.getPage();
-
-    // Block Sleeknote requests
-    await page.route('**/*sleeknote*/**', route => route.abort());
-    await page.route('**/*.sleeknote.*', route => route.abort());
 
     await test.step('✓ Set mobile viewport (375x812)', async () => {
       await page.setViewportSize({ width: 375, height: 812 });
@@ -22,7 +16,6 @@ test.describe('Home Page Mobile', () => {
 
     await test.step('✓ Navigate to the homepage and handle cookie banner', async () => {
       await pm.onHomePage().navigateAndAcceptCookies();
-      await pm.onHomePage().blockSleeknote();
     });
 
     await test.step('✓ Handle Sleeknote popup if present', async () => {
@@ -193,25 +186,20 @@ test.describe('Home Page Mobile', () => {
   // ============================================================
   // 🔵 TC05-MOBILE — Validate Inline Links in Sections (Mobile)
   // ============================================================
-  // This test validates inline links inside two Home Page sections in mobile view:
-  // 1) Speak to the ski experts
-  // 2) Find Your Skiing Holiday
+  // This test validates links inside current Home Page content sections in mobile view.
   test('TC05-MOBILE — Validate Inline Links in Sections (Mobile)', async ({ pm }, testInfo) => {
 
-    // STEP 1 — Validate Speak to Experts section
-    await test.step('Validate inline links inside the "Speak to Experts" section', async () => {
-      await pm.onHomePage().validateSpeakToExpertsLinksList();
+    await test.step('Validate links inside the "Why book with Travel Platform?" section', async () => {
+      await pm.onHomePage().validateWhyBookLinksList();
     });
 
-    // STEP 2 — Validate Find Your Skiing Holiday section
-    await test.step('Validate inline links inside the "Find Your Skiing Holiday" section', async () => {
-      await pm.onHomePage().validateFindYourSkiingHolidayLinksList();
+    await test.step('Validate links inside the "Popular ski holidays" section', async () => {
+      await pm.onHomePage().validatePopularHolidayLinksList();
     });
 
     // STEP 3 — Finish test
     await test.step('Finish test', async () => {
-      console.log('VALIDATION PASSED: Speak to Experts section inline links validated (Mobile)');
-      console.log('VALIDATION PASSED: Find Your Skiing Holiday section inline links validated (Mobile)');
+      console.log('VALIDATION PASSED: Current home page content links validated (Mobile)');
       console.log('✓ Inline links validation completed successfully (Mobile)');
     });
   });

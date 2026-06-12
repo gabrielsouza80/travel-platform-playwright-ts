@@ -40,15 +40,12 @@ export class HomePage extends HelperBase {
   // ============================
   // CTA LOCATORS
   // ============================
-  readonly ctaRow = this.page.locator('div.cta-section');
-  readonly ctaBoxes = this.ctaRow.locator('a.box-panel');
-  readonly ctaTitles = this.ctaRow.locator('h2.box-panel__title');
+  readonly ctaBoxes = this.page.locator('a.box-panel__deal');
 
   // ============================
   // COUNTRY BANNER LOCATORS
   // ============================
-  readonly countryBannerAnchors = this.page.locator('a[href*="destination"], a[href*="/deals/"], div[class*="banner"] a').first();
-  readonly countryBannerBoxes = this.page.locator('a.box-panel__promo[href*="ski-resorts"]');
+  readonly countryBannerBoxes = this.page.locator('a.box-panel__promo[href*="/ski-resorts/"]');
 
   countryBannerLink(label: string): Locator {
     return this.page.locator(`a[href*="destination"]:has-text("${label}"), a[href*="deals"]:has-text("${label}"), a[href*="holidays"]:has-text("${label}")`).first();
@@ -57,12 +54,8 @@ export class HomePage extends HelperBase {
   // ============================
   // INLINE SECTIONS LOCATORS
   // ============================
-  readonly speakToExpertsHeading = this.page.getByRole('heading', { name: /speak to the ski experts/i });
-  // Captures inline links within paragraphs and text following the "Speak to the ski experts" heading
-  // This includes links in <p> tags and also links in subsequent text nodes until the next heading/row
-  readonly speakToExpertsLinks = this.speakToExpertsHeading.locator("xpath=following-sibling::p//a | following-sibling::*[not(contains(@class, 'row') or self::h2 or self::h3)]//a");
-
-  readonly findHolidayHeading = this.page.getByRole('heading', { name: /find your skiing holiday/i });
+  readonly whyBookHeading = this.page.getByRole('heading', { name: /why book with Travel Platform/i });
+  readonly popularHolidaysHeading = this.page.getByRole('heading', { name: /popular ski holidays/i });
 
   // ============================
   // RESPONSIVE LOCATORS
@@ -139,8 +132,6 @@ export class HomePage extends HelperBase {
   // ============================================================
 
   async getCtaBoxesList(): Promise<{ title: string; normalized: string; url: string | null }[]> {
-
-
     const total = await this.ctaBoxes.count();
     this.logInfo(`Total CTA boxes detected: ${total}`);
     this.logDivider();
@@ -148,10 +139,11 @@ export class HomePage extends HelperBase {
     const list: { title: string; normalized: string; url: string | null }[] = [];
 
     for (let i = 0; i < total; i++) {
-      const rawTitle = await this.ctaTitles.nth(i).innerText();
+      const ctaBox = this.ctaBoxes.nth(i);
+      const rawTitle = await ctaBox.locator('.box-panel__title').first().innerText();
       const normalized = this.normalizeText(rawTitle);
 
-      const href = await this.ctaBoxes.nth(i).getAttribute("href");
+      const href = await ctaBox.getAttribute("href");
       const url = this.resolveUrl(href);
 
       list.push({ title: rawTitle, normalized, url });
@@ -161,56 +153,26 @@ export class HomePage extends HelperBase {
   }
 
   async validateSingleCtaBox(
-    index: number,
-    total: number,
     title: string,
-    normalized: string,
     url: string,
     expectedPattern: RegExp
   ): Promise<void> {
-
     this.logInfo(`Title: ${title}`);
-    this.logInfo(`Normalized: ${normalized}`);
     this.logInfo(`URL: ${url}`);
     this.logDivider();
 
-    // Scroll to CTA box to ensure visibility
-    const ctaBox = this.ctaBoxes.nth(index);
-    await ctaBox.scrollIntoViewIfNeeded();
-    await this.page.waitForTimeout(300);
-
-    // Prepare listeners for either navigation or popup
-    const popupPromise = this.page.context().waitForEvent("page", { timeout: 8000 }).catch(() => null);
-    const navigationPromise = this.page.waitForNavigation({ timeout: 8000 }).catch(() => null);
-
-    await ctaBox.click();
-
-    const newTab = await popupPromise;
-    const didNavigateSameTab = await navigationPromise;
-
-    if (newTab) {
-      await newTab.waitForLoadState("domcontentloaded");
+    const newTab = await this.page.context().newPage();
+    try {
+      await newTab.goto(url, { waitUntil: 'domcontentloaded' });
       await expect(newTab).toHaveURL(expectedPattern);
       const titleText = await newTab.title();
       if (!titleText || !titleText.trim()) {
         throw new Error("CTA target page title is empty");
       }
       this.logInfo(`Page title: "${titleText}"`);
-      this.logInfo("✓ CTA opened and validated in a new tab");
+      this.logInfo("✓ CTA target validated");
+    } finally {
       await newTab.close();
-    } else if (didNavigateSameTab) {
-      await expect(this.page).toHaveURL(expectedPattern);
-      const titleText = await this.page.title();
-      if (!titleText || !titleText.trim()) {
-        throw new Error("CTA target page title is empty");
-      }
-      this.logInfo(`Page title: "${titleText}"`);
-      this.logInfo("✓ CTA opened in the current tab and validated");
-
-      // Return to homepage for the next CTA validation
-      await this.page.goto("https://example.com/", { waitUntil: "domcontentloaded" });
-    } else {
-      throw new Error("CTA did not open a new tab or navigate");
     }
 
     this.logDivider();
@@ -219,26 +181,24 @@ export class HomePage extends HelperBase {
   async validateCtaBoxesList(ctaBoxesData?: { title: string; urlPattern: string }[]): Promise<void> {
     const list = await this.getCtaBoxesList();
 
-    // Expected URL patterns for each CTA (from data or defaults)
-    const expectedPatterns = ctaBoxesData?.map(cta => new RegExp(cta.urlPattern, "i")) || [/enquire/i, /about/i, /signup/i];
+    if (!ctaBoxesData || list.length !== ctaBoxesData.length) {
+      throw new Error(`Expected ${ctaBoxesData?.length ?? 0} CTA boxes, found ${list.length}`);
+    }
 
     for (let i = 0; i < list.length; i++) {
       const item = list[i];
+      const expected = ctaBoxesData[i];
 
       if (!item.url) {
-        this.logInfo(`⚠ Skipping CTA — invalid URL`);
-        continue;
+        throw new Error(`CTA "${item.title}" has no valid URL`);
       }
 
-      const expectedPattern = expectedPatterns[i] || /./; // Fallback pattern if not enough data
+      expect(item.normalized).toBe(this.normalizeText(expected.title));
 
       await this.validateSingleCtaBox(
-        i,
-        list.length,
         item.title,
-        item.normalized,
         item.url,
-        expectedPattern
+        new RegExp(expected.urlPattern, "i")
       );
     }
   }
@@ -453,9 +413,6 @@ export class HomePage extends HelperBase {
     // Open link in new page (tab) to avoid leaving the carousel
     const newPage = await this.page.context().newPage();
     
-    // Block Sleeknote in the new page
-    await this.blockSleeknoteInPage(newPage);
-    
     await newPage.goto(href, { waitUntil: 'domcontentloaded' });
 
     // Validate navigation (allow short-link redirects, e.g., forms.gle -> docs.google.com)
@@ -596,9 +553,10 @@ export class HomePage extends HelperBase {
   // ============================================================
 
   async getCountryBannersCount(): Promise<number> {
-
-
     const count = await this.countryBannerBoxes.count();
+    if (count === 0) {
+      throw new Error('No country banners found');
+    }
     this.logInfo(`Total country banners visible: ${count}`);
 
     this.logDivider();
@@ -617,24 +575,27 @@ export class HomePage extends HelperBase {
 
     // Extract href and country name
     const href = await bannerLink.getAttribute('href');
-    const title = await bannerLink.locator('h2.box-panel__title').textContent();
+    const title = await bannerLink.locator('.box-panel__title').textContent();
+    if (!href) {
+      throw new Error(`Country banner ${index + 1} has no href`);
+    }
 
     this.logInfo(`Country: ${title}`);
     this.logInfo(`URL: ${href}`);
 
     // Open link in new page
     const newPage = await this.page.context().newPage();
-    await newPage.goto(href!, { waitUntil: 'domcontentloaded' });
-
-    // Validate page loaded
-    const pageTitle = await newPage.title();
-    this.logInfo(`✓ Page title: "${pageTitle}"`);
-
-    if (!pageTitle || pageTitle.trim().length === 0) {
-      throw new Error(`❌ Page title is empty for ${title}`);
+    try {
+      await newPage.goto(href, { waitUntil: 'domcontentloaded' });
+      await expect(newPage).toHaveURL(/\/ski-resorts\//i);
+      const pageTitle = await newPage.title();
+      this.logInfo(`✓ Page title: "${pageTitle}"`);
+      if (!pageTitle.trim()) {
+        throw new Error(`Page title is empty for ${title}`);
+      }
+    } finally {
+      await newPage.close();
     }
-
-    await newPage.close();
     this.logDivider();
   }
 
@@ -644,85 +605,27 @@ export class HomePage extends HelperBase {
   // 🔵 INLINE LINKS — SPEAK TO EXPERTS
   // ============================================================
 
-  async getSpeakToExpertsLinks(): Promise<{ text: string; url: string }[]> {
+  private async getSectionLinks(heading: Locator): Promise<{ text: string; url: string }[]> {
+    await expect(heading).toBeVisible();
+    let container = heading.locator('xpath=following-sibling::*[1]');
+    if ((await container.locator('a[href]').count()) === 0) {
+      container = heading.locator('xpath=..');
+    }
+    const links = container.locator('a[href]');
+    const count = await links.count();
+    const result: { text: string; url: string }[] = [];
 
-
-    // Traverse sibling elements after the heading until the next heading/row and collect anchors
-    const list = await this.page.evaluate(() => {
-      const heading = Array.from(document.querySelectorAll('h1, h2, h3'))
-        .find(h => /speak to the ski experts/i.test(h.textContent || ''));
-      if (!heading) return [] as Array<{ text: string; url: string }>;
-
-      const links: Array<{ text: string; url: string }> = [];
-      const seen = new Set<string>();
-
-      let elem: Element | null = heading.nextElementSibling as Element | null;
-      while (elem) {
-        // Stop when reaching a new section or grid rows
-        if (elem.matches('h1, h2, h3, .row')) break;
-
-        // Skip CTA/grid panels
-        if (elem.closest('.box-panel, .box-panel__promo, .box-panel__deal')) break;
-
-        // Collect anchors within this block
-        // 1) If this element is itself an anchor, collect it
-        if (elem.tagName === 'A') {
-          const a = elem as HTMLAnchorElement;
-          const text = (a.textContent || '').trim();
-          const href = a.getAttribute('href');
-          const inPanel = a.closest('.box-panel, .box-panel__promo, .box-panel__deal');
-          if (!inPanel && text && href && !seen.has(href)) {
-            links.push({ text, url: href });
-            seen.add(href);
-          }
-        }
-
-        // 2) Collect descendant anchors
-        elem.querySelectorAll('a').forEach(a => {
-          const text = (a.textContent || '').trim();
-          const href = a.getAttribute('href');
-          const inPanel = a.closest('.box-panel, .box-panel__promo, .box-panel__deal');
-          if (!inPanel && text && href && !seen.has(href)) {
-            links.push({ text, url: href });
-            seen.add(href);
-          }
-        });
-
-        elem = elem.nextElementSibling as Element | null;
-      }
-
-      // Fallback: if nothing collected, try container-level anchors within same parent block
-      if (links.length === 0) {
-        const parent = heading.parentElement;
-        if (parent) {
-          parent.querySelectorAll('a').forEach(a => {
-            const text = (a.textContent || '').trim();
-            const href = a.getAttribute('href');
-            const inPanel = a.closest('.box-panel, .box-panel__promo, .box-panel__deal');
-            if (!inPanel && text && href && !seen.has(href)) {
-              links.push({ text, url: href });
-              seen.add(href);
-            }
-          });
-        }
-      }
-
-      return links;
-    });
-
-    // Resolve relative URLs to absolute
-    const resolved: { text: string; url: string }[] = [];
-    for (const item of list) {
-      const url = this.resolveUrl(item.url);
-      if (url) {
-        resolved.push({ text: item.text, url });
-      }
+    for (let i = 0; i < count; i++) {
+      const link = links.nth(i);
+      const text = (await link.innerText()).trim();
+      const url = this.resolveUrl(await link.getAttribute('href'));
+      if (text && url) result.push({ text, url });
     }
 
-    this.logInfo(`Total links detected: ${resolved.length}`);
-    this.logDivider();
-
-    return resolved;
+    if (result.length === 0) {
+      throw new Error(`No links found in section "${await heading.innerText()}"`);
+    }
+    return result;
   }
 
   async validateSingleInlineLink(text: string, url: string): Promise<void> {
@@ -746,116 +649,21 @@ export class HomePage extends HelperBase {
     this.logDivider();
   }
 
-  async validateSpeakToExpertsLinksList(): Promise<void> {
-    const list = await this.getSpeakToExpertsLinks();
+  async validateWhyBookLinksList(): Promise<void> {
+    const list = await this.getSectionLinks(this.whyBookHeading);
 
     for (const item of list) {
       await this.validateSingleInlineLink(item.text, item.url);
     }
   }
 
-  async validateSpeakToExpertsLinks(): Promise<void> {
-    await this.validateSpeakToExpertsLinksList();
-  }
-
-
-  // ============================================================
-  // 🔵 INLINE LINKS — FIND YOUR SKIING HOLIDAY
-  // ============================================================
-
-  async getFindYourSkiingHolidayLinks(): Promise<{ text: string; url: string }[]> {
-
-
-    // Traverse sibling elements after the heading until the next heading/row and collect anchors
-    const list = await this.page.evaluate(() => {
-      const heading = Array.from(document.querySelectorAll('h1, h2, h3'))
-        .find(h => /find your skiing holiday/i.test(h.textContent || ''));
-      if (!heading) return [] as Array<{ text: string; url: string }>;
-
-      const links: Array<{ text: string; url: string }> = [];
-      const seen = new Set<string>();
-
-      let elem: Element | null = heading.nextElementSibling as Element | null;
-      while (elem) {
-        // Stop when reaching a new section or grid rows
-        if (elem.matches('h1, h2, h3, .row')) break;
-
-        // Skip CTA/grid panels
-        if (elem.closest('.box-panel, .box-panel__promo, .box-panel__deal')) break;
-
-        // Collect anchors within this block
-        // 1) If this element is itself an anchor, collect it
-        if (elem.tagName === 'A') {
-          const a = elem as HTMLAnchorElement;
-          const text = (a.textContent || '').trim();
-          const href = a.getAttribute('href');
-          const inPanel = a.closest('.box-panel, .box-panel__promo, .box-panel__deal');
-          if (!inPanel && text && href && !seen.has(href)) {
-            links.push({ text, url: href });
-            seen.add(href);
-          }
-        }
-
-        // 2) Collect descendant anchors
-        elem.querySelectorAll('a').forEach(a => {
-          const text = (a.textContent || '').trim();
-          const href = a.getAttribute('href');
-          const inPanel = a.closest('.box-panel, .box-panel__promo, .box-panel__deal');
-          if (!inPanel && text && href && !seen.has(href)) {
-            links.push({ text, url: href });
-            seen.add(href);
-          }
-        });
-
-        elem = elem.nextElementSibling as Element | null;
-      }
-
-      // Fallback: if nothing collected, try container-level anchors within same parent block
-      if (links.length === 0) {
-        const parent = heading.parentElement;
-        if (parent) {
-          parent.querySelectorAll('a').forEach(a => {
-            const text = (a.textContent || '').trim();
-            const href = a.getAttribute('href');
-            const inPanel = a.closest('.box-panel, .box-panel__promo, .box-panel__deal');
-            if (!inPanel && text && href && !seen.has(href)) {
-              links.push({ text, url: href });
-              seen.add(href);
-            }
-          });
-        }
-      }
-
-      return links;
-    });
-
-    // Resolve relative URLs to absolute
-    const resolved: { text: string; url: string }[] = [];
-    for (const item of list) {
-      const url = this.resolveUrl(item.url);
-      if (url) {
-        resolved.push({ text: item.text, url });
-      }
-    }
-
-    this.logInfo(`Total links detected: ${resolved.length}`);
-    this.logDivider();
-
-    return resolved;
-  }
-
-  async validateFindYourSkiingHolidayLinksList(): Promise<void> {
-    const list = await this.getFindYourSkiingHolidayLinks();
+  async validatePopularHolidayLinksList(): Promise<void> {
+    const list = await this.getSectionLinks(this.popularHolidaysHeading);
 
     for (const item of list) {
       await this.validateSingleInlineLink(item.text, item.url);
     }
   }
-
-  async validateFindYourSkiingHolidayLinks(): Promise<void> {
-    await this.validateFindYourSkiingHolidayLinksList();
-  }
-
 
   logTestStart(testName: string): void {
     console.log(`\n===== TEST STARTED: ${testName} =====\n`);
@@ -947,94 +755,11 @@ export class HomePage extends HelperBase {
   // ============================================================
   // 🔵 SLEEKNOTE POPUP HANDLER
   // ============================================================
-  async blockSleeknoteInPage(page: Page): Promise<void> {
-    // Block Sleeknote requests
-    await page.route('**/*sleeknote*/**', (route: any) => route.abort());
-    await page.route('**/*.sleeknote.*', (route: any) => route.abort());
-    
-    // Add CSS and MutationObserver after navigation
-    await page.addInitScript(() => {
-      // Block via CSS
-      const style = document.createElement('style');
-      style.textContent = `
-        [class*="sleeknote"],
-        sleeknote-top,
-        sleeknote-bottom,
-        sleeknote-left,
-        sleeknote-right {
-          display: none !important;
-          visibility: hidden !important;
-          opacity: 0 !important;
-          pointer-events: none !important;
-        }
-      `;
-      
-      if (document.head) {
-        document.head.appendChild(style);
-      } else {
-        document.addEventListener('DOMContentLoaded', () => {
-          document.head.appendChild(style);
-        });
-      }
-      
-      // Monitor and remove Sleeknote elements
-      const observer = new MutationObserver(() => {
-        const sleeknoteElements = document.querySelectorAll('[class*="sleeknote"], sleeknote-top, sleeknote-bottom, sleeknote-left, sleeknote-right');
-        sleeknoteElements.forEach((el: Element) => el.remove());
-      });
-      
-      if (document.body) {
-        observer.observe(document.body, { childList: true, subtree: true });
-      } else {
-        document.addEventListener('DOMContentLoaded', () => {
-          observer.observe(document.body, { childList: true, subtree: true });
-        });
-      }
-    });
-  }
-
   async handleSleeknotePopup(): Promise<void> {
-    try {
-      // Check if Sleeknote popup is visible (with short timeout)
-      const isVisible = await this.sleeknotePopup.isVisible({ timeout: 2000 });
-      
-      if (isVisible) {
-        this.logInfo("Sleeknote popup detected, attempting to dismiss...");
-        
-        // Try multiple strategies to dismiss the popup
-        // Strategy 1: Try Escape key
-        await this.page.keyboard.press('Escape');
-        await this.page.waitForTimeout(300);
-        
-        // Strategy 2: Try to close button
-        try {
-          const closeButtonVisible = await this.sleeknoteCloseButton.isVisible({ timeout: 500 });
-          if (closeButtonVisible) {
-            await this.sleeknoteCloseButton.click({ force: true });
-            await this.page.waitForTimeout(300);
-          }
-        } catch {
-          // Close button not found, continue
-        }
-        
-        // Strategy 3: Remove the element via JavaScript (last resort)
-        await this.page.evaluate(() => {
-          const sleeknoteElements = document.querySelectorAll('[class*="sleeknote"], sleeknote-top, sleeknote-bottom, sleeknote-left, sleeknote-right');
-          sleeknoteElements.forEach(el => el.remove());
-        });
-        
-        this.logInfo("✓ Sleeknote popup handled successfully");
-        await this.page.waitForTimeout(500);
-      }
-    } catch (error) {
-      // Sleeknote not present - try to remove it anyway via JavaScript
-      await this.page.evaluate(() => {
-        const sleeknoteElements = document.querySelectorAll('[class*="sleeknote"], sleeknote-top, sleeknote-bottom, sleeknote-left, sleeknote-right');
-        sleeknoteElements.forEach(el => el.remove());
-      }).catch(() => {
-        // Ignore if no elements found
-      });
-      this.logInfo("No Sleeknote popup detected (or already handled)");
+    if (await this.sleeknoteCloseButton.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await this.sleeknoteCloseButton.click();
+    } else if (await this.sleeknotePopup.isVisible({ timeout: 500 }).catch(() => false)) {
+      await this.page.keyboard.press('Escape');
     }
   }
 }

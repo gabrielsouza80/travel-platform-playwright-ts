@@ -7,11 +7,12 @@ export default defineConfig({
   timeout: 90_000,
 
 
-  // Number of attempts in case of failure.
-  retries: 1,
+  // Production site: keep traffic predictable and avoid duplicate retries.
+  retries: 0,
 
   // Default Settings
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: 1,
   use: {
     headless: true,
     viewport: { width: 1280, height: 720 },
@@ -22,7 +23,7 @@ export default defineConfig({
     video: 'off',
 
     // Trace for debugging
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
 
     // Base URL
     baseURL: 'https://example.com/',

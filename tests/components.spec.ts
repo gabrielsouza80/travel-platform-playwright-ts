@@ -1,19 +1,3 @@
-    console.log('VALIDATION PASSED: Header logo clicked');
-    console.log('VALIDATION PASSED: Redirected to Home Page');
-    console.log('VALIDATION PASSED: Header navigation items located');
-    console.log('VALIDATION PASSED: Header navigation visibility validated');
-    console.log('VALIDATION PASSED: Menu snapshot captured');
-    console.log('VALIDATION PASSED: Main menu navigation validated');
-    console.log('VALIDATION PASSED: Submenu navigation validated');
-    console.log('VALIDATION PASSED: Header phone number validated');
-    console.log('VALIDATION PASSED: Contact Us link validated');
-    console.log('VALIDATION PASSED: Contact Us redirection validated');
-    console.log('VALIDATION PASSED: Recently Viewed button text validated');
-    console.log('VALIDATION PASSED: Recently Viewed panel validated');
-    console.log('VALIDATION PASSED: Customer Portal button text validated');
-    console.log('VALIDATION PASSED: Customer Portal button clicked');
-    console.log('VALIDATION PASSED: AJAX content loaded');
-    console.log('VALIDATION PASSED: Customer Portal required fields validated');
 import { test, expect } from '../support/baseTest';
 import testData from './fixtures/testdata.json';
 
@@ -152,36 +136,32 @@ test.describe('Components Page', () => {
     });
 
     // ============================================================
-    // 🔵 TC4 — Validate "Recently Viewed" Button
+    // 🔵 TC4 — Validate Favourites Button
     // ============================================================
-    // This test validates the Recently Viewed button and its panel visibility.
-    test('TC4 — Validate "Recently Viewed" Button', async ({ pm }, testInfo) => {
+    // This test validates the Favourites button and its empty-state panel.
+    test('TC4 — Validate Favourites Button', async ({ pm }, testInfo) => {
 
-        const recentlyViewedData = testData.components.header.recentlyViewed;
+        const favouritesData = testData.components.header.favourites;
 
-        // STEP 1 — Validate Recently Viewed button text
-        await test.step('Validate Recently Viewed button text', async () => {
-            await pm.onComponentsPage().validateRecentlyViewedButtonText();
+        await test.step('Validate Favourites button text', async () => {
+            await pm.onComponentsPage().validateFavouritesButtonText();
         });
 
-        // STEP 2 — Click button and validate panel
-        await test.step('Click Recently Viewed button and validate panel', async () => {
-            await pm.onComponentsPage().validateRecentlyViewedButton();
+        await test.step('Click Favourites button and validate empty-state panel', async () => {
+            await pm.onComponentsPage().validateFavouritesButton();
         });
 
         // STEP 3 — Finish test
         await test.step('Finish test', async () => {
-            console.log('VALIDATION PASSED: Recently Viewed button text validated');
-            console.log('VALIDATION PASSED: Recently Viewed panel validated');
-            console.log(`✓ TC4 completed successfully - "${recentlyViewedData.buttonText}"`);
+            console.log('VALIDATION PASSED: Favourites button and panel validated');
+            console.log(`✓ TC4 completed successfully - "${favouritesData.buttonText}"`);
         });
     });
 
     // ============================================================
     // 🔵 TC5 — Validate Access to the Customer Portal
     // ============================================================
-    // This test validates the Customer Portal button, AJAX-loaded content,
-    // and the presence of required fields on the Customer Portal page.
+    // This test validates the current external Customer Portal link without signing in.
     test('TC5 — Validate Access to the Customer Portal', async ({ pm }, testInfo) => {
 
         const customerPortalData = testData.components.header.customerPortal;
@@ -191,28 +171,15 @@ test.describe('Components Page', () => {
             await pm.onComponentsPage().validateCustomerPortalButtonText();
         });
 
-        // STEP 2 — Click Customer Portal button
-        await test.step('Click Customer Portal button', async () => {
-            await pm.onComponentsPage().clickCustomerPortalButton();
-        });
-
-        // STEP 3 — Wait for AJAX content to load
-        await test.step('Wait for AJAX content to load', async () => {
-            await pm.onComponentsPage().waitForCustomerPortalAjax();
-        });
-
-        // STEP 4 — Validate Customer Portal required fields
-        await test.step('Validate Customer Portal required fields', async () => {
-            const requiredFields = customerPortalData.requiredFields;
-            await pm.onComponentsPage().validateCustomerPortalFields();
+        await test.step('Validate Customer Portal destination', async () => {
+            await pm.onComponentsPage().validateCustomerPortalDestination();
         });
 
         // STEP 5 — Finish test
         await test.step('Finish test', async () => {
             console.log('VALIDATION PASSED: Customer Portal button text validated');
-            console.log('VALIDATION PASSED: AJAX content loaded successfully');
-            console.log(`VALIDATION PASSED: Customer Portal required fields validated (${customerPortalData.requiredFields.length} fields)`);
-            console.log(`✓ TC5 completed successfully - expected fields: ${customerPortalData.requiredFields.join(', ')}`);
+            console.log('VALIDATION PASSED: Customer Portal external destination validated');
+            console.log(`✓ TC5 completed successfully - ${customerPortalData.expectedHost}`);
         });
     });
 
@@ -230,26 +197,14 @@ test.describe('Components Page', () => {
             await pm.onComponentsPage().validateRatingsAndReviewsText();
         });
 
-        // STEP 2 — Click the Ratings & Reviews link
-        await test.step('Click the Ratings & Reviews link', async () => {
-            await pm.onComponentsPage().clickRatingsAndReviews();
-        });
-
-        // STEP 3 — Validate redirect to the Reviews page
-        await test.step('Validate redirect to the Reviews page', async () => {
+        await test.step('Validate Reviews destination', async () => {
             await pm.onComponentsPage().validateRatingsAndReviewsRedirect();
-        });
-
-        // STEP 4 — Validate Reviews page title
-        await test.step('Validate Reviews page title', async () => {
-            await pm.onComponentsPage().validateReviewsPageTitle();
         });
 
         // STEP 5 — Finish test
         await test.step('Finish test', async () => {
             console.log('VALIDATION PASSED: Ratings & Reviews link text validated');
-            console.log('VALIDATION PASSED: Redirected to Reviews page successfully');
-            console.log('VALIDATION PASSED: Reviews page title validated');
+            console.log('VALIDATION PASSED: Reviews destination and title validated');
             console.log(`✓ TC6 completed successfully - "${reviewsLinkData.text}" → ${reviewsPageUrl}`);
         });
     });
@@ -341,7 +296,7 @@ test.describe('Components Page', () => {
             expect(footerItems.length).toBeGreaterThan(0);
             console.log(`\n==================== FOOTER DATA VALIDATION SUMMARY ====================`);
             console.log(`Footer Configuration:`);
-            console.log(`  • Holiday ID Search Button: "${footerData.buttonText}"`);
+            console.log(`  • Holiday ID Search Button: "${footerData.triggerText}"`);
             console.log(`  • Input Placeholder: "${footerData.inputPlaceholder}"`);
             console.log(`  • Description: "${footerData.description}"`);
             console.log(`  • Total footer items found: ${footerItems.length}`);
@@ -366,7 +321,7 @@ test.describe('Components Page', () => {
         // STEP 1 — Validate Holiday ID Search
         await test.step('Validate Holiday ID Search in Footer', async () => {
             await pm.onComponentsPage().validateHolidayIdSearch(holidayIdData);
-            console.log(`VALIDATION PASSED: Holiday ID Search validated - Button: "${holidayIdData.buttonText}"`);
+            console.log(`VALIDATION PASSED: Holiday ID Search validated - Button: "${holidayIdData.triggerText}"`);
         });
 
         // STEP 2 — Finish test

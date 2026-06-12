@@ -2,15 +2,20 @@
     "_metadata": {
         "description": "Centralized test data for example.com E2E automation suite",
         "purpose": "Single source of truth for all test data across home.spec.ts, components.spec.ts and search.spec.ts",
-        "lastUpdated": "2025-01-07",
+        "lastUpdated": "2026-06-12",
         "maintainer": "QA Automation Team",
         "coverage": {
             "homePage": [
-                "TC15",
-                "TC16",
-                "TC17",
-                "TC22",
-                "TC26"
+                "TC01",
+                "TC02",
+                "TC03",
+                "TC04",
+                "TC05",
+                "TC06",
+                "TC01-MOBILE",
+                "TC02-MOBILE",
+                "TC03-MOBILE",
+                "TC04-MOBILE"
             ],
             "componentsPage": [
                 "TC1",
@@ -45,6 +50,7 @@
                 "TC-017",
                 "TC-018",
                 "TC-019",
+                "TC-019b",
                 "TC-020",
                 "TC-021",
                 "TC-022"
@@ -72,9 +78,9 @@
             "description": "Main headings and section titles displayed on home page",
             "testCase": "TC15",
             "data": [
-                "Welcome to Travel Platform ski Holidays",
-                "Speak to the ski experts",
-                "Find Your Skiing Holiday"
+                "Welcome to the World of Ski",
+                "Why book with Travel Platform?",
+                "Explore the best ski destinations"
             ]
         },
         "countryBanners": {
@@ -99,14 +105,14 @@
             "note": "Each CTA box contains a title and URL pattern for validation",
             "data": [
                 {
+                    "title": "2026/2027 SKI HOLIDAYS",
+                    "urlPattern": "/ski-holidays",
+                    "description": "Main ski holiday search"
+                },
+                {
                     "title": "TALK TO A SKI EXPERT",
                     "urlPattern": "/enquire",
                     "description": "Contact specialist button"
-                },
-                {
-                    "title": "ABOUT Travel Platform",
-                    "urlPattern": "/about",
-                    "description": "Company information button"
                 },
                 {
                     "title": "SIGN UP TO OUR NEWSLETTER",
@@ -146,21 +152,17 @@
                 "contactUsLink": "Contact Us",
                 "contactUsUrl": "/contact-us"
             },
-            "recentlyViewed": {
-                "description": "Recently Viewed items panel configuration",
+            "favourites": {
+                "description": "Favourites panel configuration",
                 "testCase": "TC4",
-                "buttonText": "Recently Viewed",
-                "panelDescription": "Your recently viewed properties"
+                "buttonText": "Favourites",
+                "panelDescription": "No favourite results"
             },
             "customerPortal": {
-                "description": "Customer Portal login button and expected form fields",
+                "description": "External Customer Portal link",
                 "testCase": "TC5",
                 "buttonText": "Customer Portal",
-                "requiredFields": [
-                    "Email",
-                    "Password",
-                    "Sign in"
-                ]
+                "expectedHost": "example.com"
             },
             "reviewsLink": {
                 "description": "Ratings & Reviews header link configuration",
@@ -177,8 +179,9 @@
                     "TC20",
                     "TC28"
                 ],
-                "inputPlaceholder": "Enter your holiday ID",
-                "buttonText": "Search"
+                "inputPlaceholder": "Enter Holiday ID",
+                "triggerText": "Search by Holiday ID",
+                "submitText": "Search"
             },
             "trustSeals": {
                 "description": "Trust and certification seals in footer",
@@ -188,24 +191,28 @@
                         "name": "ATOL",
                         "altText": "ATOL",
                         "urlPattern": "atol",
+                        "clickable": false,
                         "description": "ATOL protection certification"
                     },
                     {
                         "name": "ABTA",
                         "altText": "ABTA",
                         "urlPattern": "abta",
+                        "clickable": true,
                         "description": "ABTA membership certification"
                     },
                     {
                         "name": "IATA",
                         "altText": "IATA",
                         "urlPattern": "iata",
+                        "clickable": false,
                         "description": "IATA accreditation"
                     },
                     {
                         "name": "Feefo",
                         "altText": "Feefo",
-                        "urlPattern": "feefo",
+                        "urlPattern": "customer-reviews",
+                        "clickable": true,
                         "description": "Feefo reviews certification"
                     }
                 ]
@@ -217,19 +224,19 @@
                     {
                         "name": "Facebook",
                         "urlPattern": "facebook.com",
-                        "expectedUrl": "https://www.facebook.com/example",
+                        "expectedUrl": "https://www.facebook.com/Travel Platform",
                         "description": "Facebook social profile"
                     },
                     {
                         "name": "Instagram",
                         "urlPattern": "instagram.com",
-                        "expectedUrl": "https://www.instagram.com/example",
+                        "expectedUrl": "https://www.instagram.com/Travel Platform",
                         "description": "Instagram social profile"
                     },
                     {
                         "name": "X",
                         "urlPattern": "twitter.com",
-                        "expectedUrl": "https://twitter.com/example",
+                        "expectedUrl": "https://twitter.com/Travel Platform",
                         "description": "X (Twitter) social profile"
                     }
                 ]
@@ -242,19 +249,19 @@
             "blocks": [
                 {
                     "type": "phone",
-                    "title": "Phone",
+                    "title": "Speak to a ski expert",
                     "hasPhoneNumber": true,
                     "description": "Phone contact block"
                 },
                 {
                     "type": "email",
-                    "title": "Email",
+                    "title": "Email about a ski holiday",
                     "hasButton": true,
                     "description": "Email contact block with CTA button"
                 },
                 {
                     "type": "newsletter",
-                    "title": "Newsletter",
+                    "title": "Subscribe to our newsletter",
                     "hasButton": true,
                     "description": "Newsletter signup block with CTA button"
                 }
@@ -366,7 +373,7 @@
                 },
                 "children": {
                     "min": 0,
-                    "max": 10
+                    "max": 9
                 }
             },
             "accommodation": {
@@ -401,12 +408,12 @@
                 "description": "Property amenities and facilities",
                 "testCase": "TC-020",
                 "features": [
-                    "WiFi",
-                    "Pool",
+                    "Wifi (Free)",
+                    "Swimming Pool",
                     "Sauna",
-                    "Hot tub"
+                    "Jacuzzi/Hot Tub"
                 ],
-                "selected": "WiFi"
+                "selected": "Wifi (Free)"
             },
             "skiArea": {
                 "description": "Ski area filter selection",
@@ -472,12 +479,12 @@
             ]
         },
         "negativeScenario": {
-            "description": "Testing extreme filter combination (30+ adults + 10 children) - Tests cascading filter availability and business logic",
+            "description": "Testing extreme filter combination (30+ adults + 9 children) - Tests cascading filter availability and business logic",
             "testCase": "TC-014",
             "filters": {
                 "nights": 2,
                 "adults": 30,
-                "children": 10,
+                "children": 9,
                 "country": "NO"
             },
             "expectedMessage": "Testing extreme combination availability"
@@ -499,16 +506,16 @@
                     "children": 0
                 },
                 {
-                    "label": "EXTREME MAX #1 (30+ a,10c,14+ n)",
+                    "label": "EXTREME MAX #1 (30+ a,9c,14+ n)",
                     "nights": "14+",
                     "adults": "30+",
-                    "children": 10
+                    "children": 9
                 },
                 {
-                    "label": "EXTREME MAX #2 (29a,10c,14 n)",
+                    "label": "EXTREME MAX #2 (28a,9c,14 n)",
                     "nights": 14,
-                    "adults": 29,
-                    "children": 10
+                    "adults": 28,
+                    "children": 9
                 }
             ],
             "auxiliaryExtremes": {

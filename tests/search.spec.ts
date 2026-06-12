@@ -479,106 +479,27 @@ test.describe('Search and Filters — Ski Holidays', () => {
   // Tests that restrictive filter combinations show "no results"
   // ============================================================
 
-  // TC-014: Tests 4 extreme filter combinations (2 min, 2 max) with timeout guard
+  // TC-014: Tests 4 extreme filter combinations (2 min, 2 max)
   test('TC-014 — Extremes: 2 minimums and 2 maximums', async ({ pm }, testInfo) => {
-    // Set extended timeout for this test since it performs 4 extreme filter combinations
-    testInfo.setTimeout(150000); // 150 seconds
-    
-    // Data-driven approach: loops through extremes combinations from testdata.json
+    testInfo.setTimeout(150000);
     const combos = testData.searchPage.extremes.combinations;
 
-    // Main test execution wrapped for timeout control
-    const testExecution = async () => {
-      try {
-        for (const combo of combos) {
-          // Check if page still exists before each combination
-          const page = pm.onSearchPage()['page']; // Access internal page object
-          if (page && page.isClosed()) {
-            console.log(`⚠ ${combo.label}: Page closed - skipping remaining combinations`);
-            break; // Exit loop early
-          }
+    for (const combo of combos) {
+      await test.step(`${combo.label} — apply filters`, async () => {
+        await pm.onSearchPage().deselectAllNights();
+        await pm.onSearchPage().selectNightsFilter(combo.nights);
+        await pm.onSearchPage().selectTravelersFilter(combo.adults, combo.children);
+      });
 
-          // Select nights filter with page closure check
-          await test.step(`${combo.label} — Select ${combo.nights} nights`, async () => {
-            try {
-              if (page && !page.isClosed()) {
-                // Reset nights before selecting a new value for reliability
-                await pm.onSearchPage().deselectAllNights();
-                await pm.onSearchPage().selectNightsFilter(combo.nights as any);
-              } else {
-                console.log(`⚠ ${combo.label}: Page closed before selecting nights`);
-              }
-            } catch (error) {
-              console.log(`❌ ${combo.label}: Failed to select nights - continuing anyway`);
-            }
-          });
-
-          // Check page state between steps
-          if (page && page.isClosed()) {
-            console.log(`⚠ ${combo.label}: Page closed after nights - skipping remaining steps`);
-            break;
-          }
-
-          // Select travelers with DOM manipulation
-          await test.step(`${combo.label} — Select travelers (${combo.adults} adults, ${combo.children} children)`, async () => {
-            try {
-              if (page && !page.isClosed()) {
-                await pm.onSearchPage().selectTravelersFilter(combo.adults as any, combo.children as number);
-              } else {
-                console.log(`⚠ ${combo.label}: Page closed before selecting travelers`);
-              }
-            } catch (error) {
-              console.log(`❌ ${combo.label}: Failed to select travelers - continuing anyway`);
-            }
-          });
-
-          // Final page check before validation
-          if (page && page.isClosed()) {
-            console.log(`⚠ ${combo.label}: Page closed after travelers - skipping remaining steps`);
-            break;
-          }
-
-          // Validate results or no-results message
-          await test.step(`${combo.label} — Validate results or no-results`, async () => {
-            try {
-              if (page && !page.isClosed()) {
-                const hasResults = await pm.onSearchPage().hasSearchResults();
-                if (hasResults) {
-                  const count = await pm.onSearchPage().getResultsCount();
-                  console.log(`🔎 ${combo.label}: results present → ${count} cards`);
-                } else {
-                  await pm.onSearchPage().validateNoResults();
-                  console.log(`🔎 ${combo.label}: no results message displayed`);
-                }
-              } else {
-                console.log(`⚠ ${combo.label}: Page closed before validation`);
-              }
-            } catch (error) {
-              console.log(`⚠ ${combo.label}: Could not validate results - ${error}`);
-            }
-          });
+      await test.step(`${combo.label} — validate resulting state`, async () => {
+        const hasResults = await pm.onSearchPage().hasSearchResults();
+        if (hasResults) {
+          await pm.onSearchPage().validateResultsCount(1);
+        } else {
+          await pm.onSearchPage().validateNoResults();
         }
-      } catch (error) {
-        console.log(`⚠ TC-014: Unexpected error - ${error}`);
-      }
-    };
-
-    // Timeout guard: 75000ms - prevents hanging if page closes during extreme filter testing
-    await Promise.race([
-      testExecution(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Test execution timeout')), 75000))
-    ]).catch(err => {
-      if (err.message !== 'Test execution timeout') throw err;
-      console.log(`⚠ TC-014: Test execution exceeded 75s - completing test`);
-    });
-
-    // Log test completion
-      await test.step('Log validation: extremes executed', async () => {
-        console.log('VALIDATION PASSED: Extremes (2 min, 2 max) executed');
       });
-      await test.step('Finish test', async () => {
-        console.log('✓ TC-014 completed — extremes (2 min, 2 max) executed');
-      });
+    }
   });
 
   // ============================================================
@@ -608,8 +529,8 @@ test.describe('Search and Filters — Ski Holidays', () => {
     });
   });
 
-  // TC-016: Validates maximum travelers configuration (30+ adults, 10 children)
-  test('TC-016 — Validate maximum travelers (30+ adults, 10 children)', async ({ pm }, testInfo) => {
+  // TC-016: Validates maximum travelers configuration (30+ adults, 9 children)
+  test('TC-016 — Validate maximum travelers (30+ adults, 9 children)', async ({ pm }, testInfo) => {
     const travelersData = testData.searchPage.filters.travelers;
 
     // Select maximum travelers
@@ -858,62 +779,18 @@ test.describe('Search and Filters — Ski Holidays', () => {
   // Tests property amenities filtering
   // ============================================================
 
-  // TC-020: Validates property feature filter (WiFi)
-  test('TC-020 — Validate property feature filter (WiFi)', async ({ pm }, testInfo) => {
+  // TC-020: Validates property feature filter (Wifi Free)
+  test('TC-020 — Validate property feature filter (Wifi Free)', async ({ pm }) => {
     const featureData = testData.searchPage.filters.propertyFeatures;
 
-    const testExecution = async () => {
-      try {
-        // Select WiFi feature checkbox from filters sidebar
-        await test.step(`Select feature: ${featureData.selected}`, async () => {
-          try {
-            await pm.onSearchPage().selectPropertyFeatureFilter(featureData.selected);
-          } catch (error) {
-            console.log(`⚠ TC-020: Failed to select feature - ${error}`);
-          }
-        });
-
-        // Verify search results appear after filter applied
-        await test.step('Validate results are displayed', async () => {
-          try {
-            await pm.onSearchPage().validateResultsCount(1);
-            console.log('VALIDATION PASSED: Results are displayed');
-          } catch (error) {
-            console.log(`⚠ TC-020: Failed to validate results count - ${error}`);
-          }
-        });
-
-        // Validate feature appears in results with page closure check
-        const page = pm.onSearchPage()['page'];
-        if (page && !page.isClosed()) {
-          try {
-            await pm.onSearchPage().validateResultsContainFeature(featureData.selected);
-            console.log(`VALIDATION PASSED: Feature "${featureData.selected}" present in results`);
-            // Additionally validate on the detail page FEATURES block
-            await pm.onSearchPage().validateFeatureInFirstResultDetail(featureData.selected);
-            console.log(`VALIDATION PASSED: Feature "${featureData.selected}" present in detail page FEATURES block`);
-          } catch (error) {
-            console.log(`⚠ TC-020: Failed during feature validation - ${error}`);
-          }
-        } else {
-          console.log(`⚠ TC-020: Page closed before feature validation - skipping`);
-        }
-      } catch (error) {
-        console.log(`⚠ TC-020: Unexpected error - ${error}`);
-      }
-    };
-
-    // Timeout guard: 30000ms - prevents hanging if page closes during feature validation
-    await Promise.race([
-      testExecution(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Test execution timeout')), 30000))
-    ]).catch(err => {
-      if (err.message !== 'Test execution timeout') throw err;
-      console.log(`⚠ TC-020: Test execution exceeded 30s - completing test`);
+    await test.step(`Select feature: ${featureData.selected}`, async () => {
+      await pm.onSearchPage().selectPropertyFeatureFilter(featureData.selected);
     });
 
-    await test.step('✅ Test completed', async () => {
-      console.log(`✅ TC-020 PASS — ${featureData.selected} property feature validated successfully`);
+    await test.step('Validate filtered results and property details', async () => {
+      await pm.onSearchPage().validateResultsCount(1);
+      await pm.onSearchPage().validateResultsContainFeature(featureData.selected);
+      await pm.onSearchPage().validateFeatureInFirstResultDetail(featureData.selected);
     });
   });
 

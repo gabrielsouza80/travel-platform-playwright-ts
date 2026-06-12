@@ -1,20 +1,15 @@
-import { log } from 'console';
 import { test, expect } from '../support/baseTest';
 import enquireData from './fixtures/enquire.json';
 
 test.describe('Enquire Page', () => {
-  test.beforeEach(async ({ page, pm }) => {
-    await pm.onHomePage().navigateAndAcceptCookies();
+  test.beforeEach(async ({ pm }) => {
     await pm.onEnquirePage().navigateAndAcceptCookies();
-    await pm.onEnquirePage().isPageLoaded();
-
+    await pm.onEnquirePage().assertPageLoaded();
   });
 
-
-  test('Submit enquire', async ({ page, pm }) => {
-    await pm.onEnquirePage().fillAllMandatoryFields()
-    await pm.onEnquirePage().scrollDown()
-    // await enquirePage.submitEnquiry() #TODO: leave this commented for now
+  test('Fill mandatory enquiry fields without submitting', async ({ pm }) => {
+    await pm.onEnquirePage().fillAllMandatoryFields();
+    await pm.onEnquirePage().assertMandatoryFieldsArePopulated();
   });
 
   test('Validate blank Mandatory fields error', async ({ page, pm }) => {
@@ -28,8 +23,7 @@ test.describe('Enquire Page', () => {
   });
 
   test('Validate enquire intro text', async ({ page, pm }) => {
-
-    await expect(page.locator('body')).toContainText(enquireData.introText);
+    await expect(page.getByText(enquireData.introText, { exact: true })).toBeVisible();
   });
 
   test('Validate invalid email format shows error', async ({ page, pm }) => {
@@ -125,11 +119,9 @@ test.describe('Enquire Page', () => {
     await pm.onEnquirePage().submitEnquiry();
 
     const fieldNames = ['FirstName', 'LastName', 'Email', 'PhoneNumber'];
-    const errors = await Promise.all(
-      fieldNames.map(field => pm.onEnquirePage().getErrorMessageForField(field))
-    );
-
-    expect(errors).not.toBeNull();
-
+    for (const field of fieldNames) {
+      const error = await pm.onEnquirePage().getErrorMessageForField(field);
+      expect(error?.trim(), `${field} should display a validation error`).toBeTruthy();
+    }
   });
 });

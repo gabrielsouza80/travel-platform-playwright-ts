@@ -177,25 +177,20 @@ test.describe('Home Page', () => {
   // ============================================================
   // 🔵 TC05 — Validate Inline Links in Sections
   // ============================================================
-  // This test validates inline links inside two Home Page sections:
-  // 1) Speak to the ski experts
-  // 2) Find Your Skiing Holiday
+  // This test validates inline links inside two current Home Page sections.
   test('TC05 — Validate Inline Links in Sections', async ({ pm }, testInfo) => {
 
-    // STEP 1 — Validate Speak to Experts section
-    await test.step('Validate inline links inside the "Speak to Experts" section', async () => {
-      await pm.onHomePage().validateSpeakToExpertsLinksList();
+    await test.step('Validate inline links inside the "Why book with Travel Platform?" section', async () => {
+      await pm.onHomePage().validateWhyBookLinksList();
     });
 
-    // STEP 2 — Validate Find Your Skiing Holiday section
-    await test.step('Validate inline links inside the "Find Your Skiing Holiday" section', async () => {
-      await pm.onHomePage().validateFindYourSkiingHolidayLinksList();
+    await test.step('Validate links inside the "Popular ski holidays" section', async () => {
+      await pm.onHomePage().validatePopularHolidayLinksList();
     });
 
     // STEP 3 — Finish test
     await test.step('Finish test', async () => {
-      console.log('VALIDATION PASSED: Speak to Experts section inline links validated');
-      console.log('VALIDATION PASSED: Find Your Skiing Holiday section inline links validated');
+      console.log('VALIDATION PASSED: Current home page content links validated');
       console.log('✓ Inline links validation completed successfully');
     });
   });

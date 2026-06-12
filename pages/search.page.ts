@@ -355,432 +355,48 @@ export class SearchPage extends HelperBase {
 
   /** Select nights from the duration dropdown (Bootstrap-Select) */
   async selectNightsFilter(nights: number | string): Promise<void> {
-    try {
-      // Check if page is closed before attempting any action
-      if (await this.isPageClosed()) {
-        this.logInfo(`[ERROR] Page closed - cannot select nights filter`);
-        throw new Error('Page is closed');
-      }
+    const value = String(nights).trim();
+    const nightsSelect = this.filtersSidebar
+      .locator('select[data-option-type="nts"], select.faceted-search__select.marker-moon')
+      .first();
 
-      // Use the native <select> to avoid flaky Bootstrap-Select dropdown UI.
-      // The HTML for Nights is: select[data-option-type="nts"] with option values like "7" and "14+".
-      const nightsSelect = this.filtersSidebar
-        .locator('select[data-option-type="nts"], select.faceted-search__select.marker-moon')
-        .first();
+    await nightsSelect.waitFor({ state: 'attached' });
+    await nightsSelect.selectOption(value);
+    await expect(nightsSelect).toHaveValue(value);
 
-      await nightsSelect.waitFor({ state: 'attached' });
-      let activeSelect = nightsSelect;
-
-      const raw = String(nights).trim();
-      const parsed = raw.match(/^(\d+\+?)/)?.[1] ?? raw;
-      const nightsValue = parsed;
-      const isOpenEnded = raw.includes('+');
-
-      // Clear previous selection first to mimic "Deselect All".
-      await nightsSelect.evaluate((sel) => {
-        const select = sel as HTMLSelectElement;
-        for (const opt of Array.from(select.options)) {
-          if (!opt.disabled) opt.selected = false;
-        }
-        select.dispatchEvent(new Event('input', { bubbles: true }));
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-
-      // Select the requested value by matching the option value directly
-      await nightsSelect.evaluate((sel, val) => {
-        const select = sel as HTMLSelectElement;
-        const targetValue = String(val).trim();
-        
-        // Find option by exact value match
-        const targetOption = Array.from(select.options).find(
-          o => (o.value || '').trim() === targetValue
-        );
-        
-        if (targetOption) {
-          targetOption.selected = true;
-        }
-      }, nightsValue);
-
-      // Dispatch change events
-      await nightsSelect.evaluate((sel) => {
-        const select = sel as HTMLSelectElement;
-        select.dispatchEvent(new Event('input', { bubbles: true }));
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-
-      // For open-ended durations (e.g., 14+) apply nts via URL by adding multiple values (14..max), preserving other params.
-      if (isOpenEnded) {
-        try {
-          const currentUrl = await this.getCurrentUrl();
-
-          // Determine available nights options from the select
-          const availableValues: string[] = await nightsSelect.evaluate((sel) => {
-            const select = sel as HTMLSelectElement;
-            return Array.from(select.options).map(o => (o.value || '').trim());
-          });
-
-          const minOpen = Number(String(nightsValue).replace(/\D+/g, '')) || 14;
-          let numericOptions = availableValues
-            .map(v => Number(v))
-            .filter(n => Number.isFinite(n) && n >= minOpen);
-
-          // Fallback range if no numeric options were found in DOM
-          if (numericOptions.length === 0) {
-            numericOptions = Array.from({ length: (28 - minOpen + 1) }, (_, i) => minOpen + i);
-          }
-
-          const url = new URL(currentUrl);
-          // Remove any existing nts params before appending a new set
-          url.searchParams.delete('nts');
-          for (const val of numericOptions) {
-            url.searchParams.append('nts', String(val));
-          }
-          // Ensure filter state is applied (site expects state=4 for active filters)
-          url.searchParams.set('state', '4');
-
-          await this.page.goto(url.toString(), { waitUntil: 'domcontentloaded' });
-          this.logInfo(`✓ Applied open-ended nights via URL: nts=${numericOptions.join(',')}`);
-        } catch (e) {
-          this.logInfo(`⚠ Open-ended nights multi-nts URL apply failed: ${e}`);
-        }
-      }
-
-      // Recover if backend responded with a 500 page after applying filter
-      const error500 = this.page.locator('h1:has-text("Error 500")').first();
-      if (await error500.count()) {
-        this.logInfo('⚠ Detected 500 error page after nights filter, retrying fresh navigation');
-        await this.page.goto(`/ski-holidays?nts=${encodeURIComponent(String(nightsValue))}`, { waitUntil: 'domcontentloaded' });
-        await this.page.waitForTimeout(300).catch(() => {});
-
-        activeSelect = this.filtersSidebar
-          .locator('select[data-option-type="nts"], select.faceted-search__select.marker-moon')
-          .first();
-        await activeSelect.waitFor({ state: 'attached' }).catch(() => {});
-        await activeSelect.evaluate((sel, val) => {
-          const select = sel as HTMLSelectElement;
-          const targetValue = String(val).trim();
-          const targetOption = Array.from(select.options).find(
-            o => (o.value || '').trim() === targetValue
-          );
-          if (targetOption) {
-            targetOption.selected = true;
-          }
-          select.dispatchEvent(new Event('input', { bubbles: true }));
-          select.dispatchEvent(new Event('change', { bubbles: true }));
-        }, nightsValue).catch(() => {});
-      }
-
-      // Try multiple methods to trigger form submission - website is inconsistent
-      let submitted = false;
-      
-      // Method 1: Press Enter on select
-      try {
-        await activeSelect.press('Enter').catch(() => {});
-        submitted = true;
-      } catch (e1) {
-        console.log(`  ℹ️ Enter press failed: ${e1}`);
-      }
-      
-      // Method 2: Click the select to blur it
-      if (!submitted) {
-        try {
-          await activeSelect.click({ timeout: 2000 }).catch(() => {});
-          await this.page.waitForTimeout(200);
-          submitted = true;
-        } catch (e2) {
-          console.log(`  ℹ️ Click blur failed: ${e2}`);
-        }
-      }
-      
-      // Method 3: Dispatch change event directly
-      if (!submitted) {
-        try {
-          await activeSelect.evaluate((sel) => {
-            sel.dispatchEvent(new Event('change', { bubbles: true }));
-            sel.dispatchEvent(new Event('blur', { bubbles: true }));
-          });
-          submitted = true;
-        } catch (e3) {
-          console.log(`  ℹ️ Dispatch event failed: ${e3}`);
-        }
-      }
-      
-      await this.page.waitForTimeout(500);
-
-      // Wait for network with timeout - don't hang
-      try {
-        await Promise.race([
-          this.page.waitForLoadState('networkidle'),
-          new Promise(resolve => setTimeout(resolve, 2500))
-        ]);
-      } catch {}
-      
-      await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-
-      // Wait for the UI to reflect the new duration in the results.
-      // Use shorter timeout (5s) to avoid hanging if page closes
-      const targetNights = Number(String(nights).replace(/\D+/g, '')) || Number(nights);
-      if (!Number.isNaN(targetNights) && targetNights > 0) {
-        // Add page alive check with timeout race condition
-        const stabilized = await Promise.race([
-          // Main stabilization check
-          this.page
-            .waitForFunction(
-              (minNights) => {
-                const cards = Array.from(document.querySelectorAll('.search-results')) as HTMLElement[];
-                if (!cards.length) return false;
-                const cardText = (cards[0]?.innerText || cards[0]?.textContent || '').toString();
-                const matches = Array.from(cardText.matchAll(/(\d+)\s*Nights?/gi));
-                const values = matches
-                  .map((m) => Number(m[1]))
-                  .filter((n) => Number.isFinite(n));
-                if (!values.length) return false;
-                return Math.max(...values) >= (minNights as number);
-              },
-              targetNights,
-              { timeout: 5_000 }
-            )
-            .then(() => true)
-            .catch(() => false),
-          // Timeout fallback to prevent hanging
-          new Promise<boolean>(resolve => setTimeout(() => resolve(false), 6_000))
-        ]);
-
-        if (!stabilized) {
-          this.logInfo(`⚠ Nights selection did not fully stabilize in time: ${nights}`);
-
-          // Final fallback: force nights via URL param (nts=<value>) and reload same page
-          // This handles cases where UI events don't trigger a backend search.
-          try {
-            const currentUrl = await this.getCurrentUrl();
-            const url = new URL(currentUrl);
-            // Use the parsed/select value (e.g., "14+" stays as plus; URL will encode it)
-            url.searchParams.set('nts', String(nightsValue));
-            await this.page.goto(url.toString(), { waitUntil: 'domcontentloaded' });
-
-            // Short settle window and bounded network wait
-            await this.page.waitForTimeout(400);
-            await Promise.race([
-              this.page.waitForLoadState('networkidle'),
-              new Promise(resolve => setTimeout(resolve, 2500))
-            ]).catch(() => {});
-
-            this.logInfo(`✓ Applied nights via URL param: nts=${String(nightsValue)}`);
-          } catch (e) {
-            this.logInfo(`⚠ URL fallback for nights failed: ${e}`);
-          }
-        }
-      }
-      
-      const count = await this.getResultsCount();
-      this.logInfo(`✓ ${nights} nights → ${count} results`);
-
-      // Ensure at least one nights badge is present before returning
-      try {
-        await this.page.waitForFunction(() => !!document.querySelector('.search-result__nights'));
-      } catch {}
-
-      // Fallback for environments using hyphen for open-ended (14-)
-      if (isOpenEnded) {
-        const hasBadge = await this.nightsBadges.count().catch(() => 0) > 0;
-        if (!hasBadge) {
-          try {
-            const currentUrl = await this.getCurrentUrl();
-            const url = new URL(currentUrl);
-            url.searchParams.delete('nts');
-            url.searchParams.append('nts', '14-');
-            url.searchParams.set('state', '4');
-            await this.page.goto(url.toString(), { waitUntil: 'domcontentloaded' });
-            await this.page.waitForFunction(() => !!document.querySelector('.search-result__nights, .search-result__duration, .result__nights, .duration, [class*="nights"]')).catch(() => {});
-            this.logInfo('↻ Fallback applied: nts=14-');
-          } catch (e) {
-            this.logInfo(`⚠ Fallback 14- failed: ${e}`);
-          }
-        }
-      }
-    } catch (error) {
-      this.logInfo(`❌ [FAIL] Error in selectNightsFilter: ${error} - continuing anyway`);
-      // Swallow page-closed errors to avoid cascading failures in stress scenarios
-      const msg = String(error || '');
-      if (msg.toLowerCase().includes('target page') || msg.toLowerCase().includes('page, context or browser has been closed')) {
-        return;
-      }
-      throw error;
-    }
+    const expectedMinimum = Number(value.replace(/\D+/g, ''));
+    await expect(this.page).toHaveURL(new RegExp(`(?:[?&])nts=${expectedMinimum}(?:&|$)`));
+    await expect(this.searchResults.first()).toBeVisible();
   }
 
   /** Explicitly clicks "Deselect All" in the nights dropdown to reset selection */
   async deselectAllNights(): Promise<void> {
-    try {
-      if (await this.isPageClosed()) {
-        this.logInfo('[WARN] Page closed - cannot deselect nights');
-        return;
-      }
-
-      this.logInfo('🔄 Clearing nights filter via "Deselect All" button...');
-
-      // Open the nights dropdown
-      await this.nightsButton.click().catch(() => {});
-
-      // Click "Deselect All" button
-      const btnCount = await this.nightsDeselectAllBtn.count();
-      if (btnCount > 0) {
-        await this.nightsDeselectAllBtn.click({ force: true });
-        this.logInfo('  ✓ Clicked "Deselect All" button');
-        
-        // Close dropdown
-        await this.page.keyboard.press('Escape').catch(() => {});
-        
-        // Wait for results to update (honors global timeout)
-        await this.page.waitForLoadState('domcontentloaded').catch(() => {});
-        await this.searchResults.first().waitFor({ state: 'visible' }).catch(() => {});
-        
-        this.logInfo('✓ Nights filter cleared successfully');
-        return;
-      }
-
-      // Fallback - Direct manipulation if button not found
-      this.logInfo('  ⚠ "Deselect All" button not found, using fallback method');
-      
-      const nightsSelect = this.filtersSidebar
-        .locator('select[data-option-type="nts"], select.faceted-search__select.marker-moon')
-        .first();
-
-      if (!(await nightsSelect.count())) {
-        this.logInfo('  ⚠ Nights select not found');
-        return;
-      }
-
-      await nightsSelect.evaluate((sel) => {
-        const select = sel as HTMLSelectElement;
-        for (const opt of Array.from(select.options)) {
-          if (!opt.disabled) opt.selected = false;
-        }
-        select.dispatchEvent(new Event('input', { bubbles: true }));
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-
-      await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-      this.logInfo('✓ Nights filter cleared via fallback');
-      
-    } catch (error) {
-      this.logInfo(`⚠ Error clearing nights filter: ${error}`);
-    }
+    const nightsSelect = this.filtersSidebar
+      .locator('select[data-option-type="nts"], select.faceted-search__select.marker-moon')
+      .first();
+    await nightsSelect.waitFor({ state: 'attached' });
+    await nightsSelect.selectOption([]);
   }
 
-  /** Selects adults and children via DOM manipulation with auto-fallback for unavailable values */
+  /** Selects adults and children through the native controls and verifies the applied values. */
   async selectTravelersFilter(adults: number | string, children: number): Promise<void> {
-    // Normalize input: convert 30 to "30+" for the select
-    let adultsValue = (adults === 30 || adults === '30+') ? '30+' : String(adults);
-    let childrenValue = String(children);
+    const adultsValue = adults === 30 || adults === '30+' ? '30+' : String(adults);
+    const childrenValue = String(children);
+    const adultsSelect = this.page.locator('select.faceted-search__select--adult').first();
+    const childrenSelect = this.page.locator('select.faceted-search__select--children').first();
 
-    try {
-      // Find and use the native <select> elements (Bootstrap-Select)
-      const adultsSelect = this.page
-        .locator('select[data-option-type="ad"], select.faceted-search__select--adult, select[name="Adults"]')
-        .first();
+    await adultsSelect.selectOption(adultsValue);
+    await expect(adultsSelect).toHaveValue(adultsValue);
+    await childrenSelect.selectOption(childrenValue);
+    await expect(childrenSelect).toHaveValue(childrenValue);
 
-      // Select adults
-      if (await adultsSelect.count()) {
-        // Try to select the requested value
-        try {
-          await adultsSelect.selectOption(adultsValue);
-          await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-          // MANDATORY: Settlement wait for results to update after adults selection
-          await this.page.waitForTimeout(500).catch(() => { });
-          this.logInfo(`✓ ${adultsValue} adults selected`);
-        } catch (e) {
-          // If exact value not available, use first valid option
-          const availableValues = await adultsSelect.locator('option').all();
-          if (availableValues.length > 1) {
-            const fallbackValue = (await availableValues[1].getAttribute('value')) || '2';
-            this.logInfo(`⚠ "${adultsValue}" not available, using: ${fallbackValue} (business logic/cascade)`);
-            await adultsSelect.selectOption(fallbackValue);
-            adultsValue = fallbackValue;
-          }
-        }
-
-        // Re-acquire children select (dynamically updated after adults selection)
-        const childrenSelect = this.page
-          .locator('select[data-option-type="ch"], select.faceted-search__select--children, select[name="Children"]')
-          .first();
-
-        if (!(await childrenSelect.count())) {
-          this.logInfo(`⚠ Children select not found after adults selection, skipping`);
-          return;
-        }
-
-        // Determine the value to select - use max available if requested value doesn't exist
-        const availableValues = await childrenSelect.locator('option').all();
-        let finalValue = childrenValue;
-
-        // Check if requested value exists
-        let valueExists = false;
-        for (const opt of availableValues) {
-          const val = await opt.getAttribute('value');
-          if (val === childrenValue) {
-            valueExists = true;
-            break;
-          }
-        }
-
-        // If not found, use the last available value
-        if (!valueExists && availableValues.length > 0) {
-          finalValue = (await availableValues[availableValues.length - 1].getAttribute('value')) || '0';
-          this.logInfo(`⚠ Children ${childrenValue} unavailable → using ${finalValue}`);
-        }
-
-        // Select the determined value
-        await childrenSelect.selectOption(finalValue);
-        await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-        // MANDATORY: Settlement wait for results to update after children selection
-        await this.page.waitForTimeout(500).catch(() => { });
-        const count = await this.getResultsCount();
-        this.logInfo(`✓ Travelers: ${adultsValue} adults, ${finalValue} children → ${count} results`);
-      } else {
-        this.logInfo(`⚠ Adults select not found, skipping`);
-        return;
-      }
-    } catch (error) {
-      this.logInfo(`❌ Error selecting travelers: ${error} - continuing anyway`);
-    }
+    const adultsParam = adultsValue === '30+' ? '30' : adultsValue;
+    await expect(this.page).toHaveURL(new RegExp(`(?:[?&])ad=${adultsParam}(?:&|$)`));
+    await expect(this.page).toHaveURL(new RegExp(`(?:[?&])ch=${childrenValue}(?:&|$)`));
+    await expect(this.searchResults.first()).toBeVisible();
   }
 
   async selectCountryFilter(countryCode: string): Promise<void> {
-    if (!this.checkPageAlive(`selecting country ${countryCode}`)) {
-      this.logInfo(`[ERROR] Page closed - selecting country ${countryCode}`);
-      return;
-    }
-
-    try {
-      await this.filtersSidebar.waitFor({ state: 'visible' }).catch(() => { });
-      await this.filtersSidebar.scrollIntoViewIfNeeded().catch(() => { });
-    } catch (error) {
-      this.logInfo(`[ERROR] Cannot access filters sidebar - ${error}`);
-      return;
-    }
-
-    let countryCheckbox = this.page.locator(`input#${countryCode}`);
-
-    try {
-      if (!(await countryCheckbox.count())) {
-        countryCheckbox = this.filtersSidebar.locator(`input[value="${countryCode}" i], input[id*="${countryCode}" i]`).first();
-      }
-    } catch {
-      this.logInfo(`Country ${countryCode} lookup failed - page may be closed`);
-      return;
-    }
-
-    try {
-      if (!(await countryCheckbox.count())) {
-        this.logInfo(`Country ${countryCode} not found`);
-        return;
-      }
-    } catch {
-      this.logInfo(`Country ${countryCode} selection failed - page may be closed`);
-      return;
-    }
-
     const normalizedCode = countryCode.trim().toUpperCase();
     const codeToName: Record<string, string> = {
       FR: 'France',
@@ -791,90 +407,19 @@ export class SearchPage extends HelperBase {
       FI: 'Finland',
     };
     const countryName = codeToName[normalizedCode];
-    const countryLabel = this.filtersSidebar
-      .locator('label', {
-        hasText: countryName
-          ? new RegExp(`\\b${this.escapeRegExp(countryName)}\\b`, 'i')
-          : /a^/, // never matches
-      })
-      .first();
-
-    try {
-      const isChecked = await countryCheckbox.isChecked();
-      if (isChecked) {
-        return;
-      }
-    } catch { }
-
-    // Click the checkbox with retry mechanism
-    let attempts = 0;
-    const maxAttempts = 3;
-    
-    while (attempts < maxAttempts) {
-      try {
-        // Check page state before each attempt
-        if (await this.isPageClosed()) {
-          this.logInfo(`[ERROR] Page closed before country selection attempt ${attempts + 1}`);
-          return;
-        }
-
-        // Prefer clicking the visible label text (more reliable than forcing checkbox state)
-        if (countryName && (await countryLabel.count().catch(() => 0)) > 0) {
-          await countryLabel.scrollIntoViewIfNeeded().catch(() => { });
-          await countryLabel.click({ force: true });
-        } else {
-          await countryCheckbox.scrollIntoViewIfNeeded().catch(() => { });
-          await countryCheckbox.check({ force: true });
-        }
-
-        // Verify the checkbox is actually checked; otherwise retry
-        const nowChecked = await countryCheckbox.isChecked().catch(() => false);
-        if (!nowChecked) {
-          throw new Error(`Country ${countryCode} checkbox did not become checked`);
-        }
-        
-        // Wait for page to respond (avoid `networkidle` which can hang on this site)
-        await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-        await this.searchResults.first().waitFor({ state: 'visible' }).catch(() => { });
-        
-        const count = await this.getResultsCount();
-        this.logInfo(`✓ ${countryCode} → ${count} results`);
-        return; // Success!
-        
-      } catch (error) {
-        attempts++;
-        if (attempts >= maxAttempts) {
-          // Try clicking the parent label instead
-          try {
-            const parentLabel = countryCheckbox.locator('xpath=ancestor::label[1]').first();
-            if (await parentLabel.count()) {
-              await parentLabel.scrollIntoViewIfNeeded().catch(() => { });
-              await parentLabel.click({ force: true });
-              
-              await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-              await this.searchResults.first().waitFor({ state: 'visible' }).catch(() => { });
-
-              const nowChecked = await countryCheckbox.isChecked().catch(() => false);
-              if (!nowChecked) {
-                throw new Error(`Country ${countryCode} checkbox did not become checked`);
-              }
-              
-              const count = await this.getResultsCount();
-              this.logInfo(`✓ ${countryCode} → ${count} results`);
-              return;
-            }
-          } catch (err) {
-            this.logInfo(`❌ [FAIL] ${countryCode} error: ${err}`);
-          }
-        } else {
-          this.logInfo(`⚠ Retry ${attempts}/${maxAttempts} for ${countryCode}`);
-          if (await this.isPageClosed()) {
-            this.logInfo(`[ERROR] Page closed during retry for ${countryCode}`);
-            return;
-          }
-        }
-      }
+    if (!countryName) {
+      throw new Error(`Unsupported country code: ${countryCode}`);
     }
+
+    const countryCheckbox = this.filtersSidebar.locator(`input[type="checkbox"][name="${normalizedCode}"]`).first();
+    const countryLabel = countryCheckbox.locator('xpath=ancestor::label[1]');
+    await countryLabel.scrollIntoViewIfNeeded();
+    if (!(await countryCheckbox.isChecked())) {
+      await countryLabel.click();
+    }
+    await expect(countryCheckbox).toBeChecked();
+    await expect(this.page).toHaveURL(new RegExp(`(?:[?&])country=${normalizedCode}(?:&|$)`));
+    await expect(this.searchResults.first()).toBeVisible();
   }
 
   // ============================================================
@@ -1036,36 +581,19 @@ export class SearchPage extends HelperBase {
    * @param {number} expectedCount - Expected number of properties (optional, will just log if not provided)
    */
   async validateExactMatchCount(expectedCount?: number): Promise<number> {
-    try {
-      // Look for "We have found X properties in Y resorts and Z countries"
-      const messageLocator = this.page.locator('text=/We\s+have\s+found\s+\d+\s+propert/i').first();
-      await messageLocator.waitFor({ state: 'visible', timeout: 5000 });
-      
-      const messageText = await messageLocator.textContent();
-      if (!messageText) {
-        this.logInfo('⚠ Could not read exact match message');
-        return 0;
-      }
-
-      // Extract number: "We have found 4 properties..."
-      const match = messageText.match(/found\s+(\d+)\s+propert/i);
-      if (!match) {
-        this.logInfo(`⚠ Could not parse count from: "${messageText}"`);
-        return 0;
-      }
-
-      const actualCount = parseInt(match[1], 10);
-      this.logInfo(`✓ Found message: "${messageText.trim()}" → ${actualCount} exact matches`);
-
-      if (expectedCount !== undefined && actualCount !== expectedCount) {
-        this.addSoftError(`Expected ${expectedCount} exact matches but message shows ${actualCount}`);
-      }
-
-      return actualCount;
-    } catch (error) {
-      this.logInfo(`⚠ Could not find "We have found X properties" message - may be too many results`);
-      return 0;
+    const messageLocator = this.page.locator('text=/We\s+have\s+found\s+\d+\s+propert/i').first();
+    await expect(messageLocator).toBeVisible();
+    const messageText = await messageLocator.innerText();
+    const match = messageText.match(/found\s+(\d+)\s+propert/i);
+    if (!match) {
+      throw new Error(`Could not parse exact result count from: "${messageText}"`);
     }
+
+    const actualCount = parseInt(match[1], 10);
+    if (expectedCount !== undefined) {
+      expect(actualCount).toBe(expectedCount);
+    }
+    return actualCount;
   }
 
   /**
@@ -1200,13 +728,13 @@ export class SearchPage extends HelperBase {
         const contextMsg = hasSeparator
           ? `Found results below ${expectedNights} nights BEFORE suggestions section`
           : `Found results below ${expectedNights} nights`;
-        // Warn, but do not fail the test as long as at least one card meets the target
-        this.addSoftWarning(`${contextMsg}: ${bad}/${parsedValues.length} (observed: ${JSON.stringify(observed)})`);
+        throw new Error(`${contextMsg}: ${bad}/${parsedValues.length} (observed: ${JSON.stringify(observed)})`);
       }
 
       this.logInfo(`✅ Nights validation: ${good}/${parsedValues.length} meet >= ${targetNights} nights`);
     } catch (error) {
       this.logInfo(`⚠ Error in validateResultsContainNights: ${error}`);
+      throw error;
     }
   }
 
@@ -1321,8 +849,9 @@ export class SearchPage extends HelperBase {
       }
 
       const featuresBlock = detailPage.locator('.property__feature-block').first();
-      const featuresText = (await featuresBlock.textContent().catch(() => ''))?.toLowerCase() || '';
-      const match = featuresText.includes(feature.toLowerCase());
+      const canonical = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const featuresText = canonical((await featuresBlock.textContent().catch(() => '')) || '');
+      const match = featuresText.includes(canonical(feature));
 
       if (!match) {
         this.addSoftError(`Feature "${feature}" not found on detail page FEATURES block`);
@@ -1334,6 +863,7 @@ export class SearchPage extends HelperBase {
     } catch (error) {
       this.logInfo(`⚠ Error validating feature on detail page: ${error}`);
       await this.safeCloseDetailPage(detailPage, 'feature validation error');
+      throw error;
     }
   }
 
@@ -2018,78 +1548,45 @@ export class SearchPage extends HelperBase {
    */
   // Validate property features like WiFi, Sauna, Jacuzzi are displayed on cards
   async validateResultsContainFeature(feature: string): Promise<void> {
-
-    try {
-      // Check if page is still open
-      if (!this.checkPageAlive('validating feature results')) return;
-
-      const resultsVisible = await this.searchResults.first().waitFor({ state: 'visible' }).then(() => true).catch(() => false);
-      if (!resultsVisible) {
-        this.logInfo(`  ⚠ Results not visible - skipping validation`);
-        return;
-      }
-
-      const resultCards = await this.searchResults.all().catch(() => []);
-      if (resultCards.length === 0) {
-        this.logInfo(`  ⚠ No result cards found - skipping validation`);
-        return;
-      }
-
-      this.logInfo(`Checking ${Math.min(5, resultCards.length)} result cards`);
-
-      let foundMatch = false;
-      for (let i = 0; i < Math.min(5, resultCards.length); i++) {
-        // Check if page closed during iteration
-        if (!this.checkPageAlive(`validation at card ${i}`)) break;
-
-        // Try multiple strategies to find feature
-
-        // Strategy 1: Look for feature in card text
-        const cardText = await resultCards[i].textContent().catch(() => '');
-        if (cardText?.toLowerCase().includes(feature.toLowerCase())) {
-          foundMatch = true;
-          this.logInfo(`  ✓ Result ${i + 1} contains feature "${feature}" in text`);
-          continue;
-        }
-
-        // Strategy 2: Look for feature icon or label
-        const featureIcon = resultCards[i].locator(`[class*="wifi"], [class*="amenity"], [data-feature="${feature}"]`);
-        const iconCount = await featureIcon.count().catch(() => 0);
-        if (iconCount > 0) {
-          foundMatch = true;
-          this.logInfo(`  ✓ Result ${i + 1} contains feature "${feature}" icon`);
-          continue;
-        }
-
-        // Strategy 3: Look in features list
-        const featuresList = resultCards[i].locator('.features, .amenities, [class*="facility"]');
-        const featuresText = await featuresList.textContent().catch(() => '');
-        if (featuresText?.toLowerCase().includes(feature.toLowerCase())) {
-          foundMatch = true;
-          this.logInfo(`  ✓ Result ${i + 1} contains feature "${feature}" in features list`);
-          continue;
-        }
-
-        // Debug first card
-        if (i === 0) {
-          this.logInfo(`  First card text excerpt: "${cardText?.substring(0, 100)}..."`);
-          this.logInfo(`  WiFi-related elements: ${iconCount}`);
-        }
-      }
-
-      if (!foundMatch) {
-        this.addSoftError(`Feature "${feature}" not visibly displayed in sampled result cards`);
-      } else {
-        this.logInfo(`✓ Validated feature: ${feature}`);
-      }
-
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      this.logInfo(`  ❌ Error validating feature: ${errorMessage} - continuing anyway`);
+    if (!this.checkPageAlive('validating feature results')) {
+      throw new Error('Page closed while validating feature results');
     }
 
-    // Ensure method completes without hanging
-    return Promise.resolve();
+    await expect(this.searchResults.first()).toBeVisible();
+    const resultCards = await this.searchResults.all();
+    expect(resultCards.length).toBeGreaterThan(0);
+    this.logInfo(`Checking ${Math.min(5, resultCards.length)} result cards`);
+
+    let foundMatch = false;
+    const canonical = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (let i = 0; i < Math.min(5, resultCards.length); i++) {
+      if (!this.checkPageAlive(`validation at card ${i}`)) {
+        throw new Error(`Page closed while validating feature at card ${i + 1}`);
+      }
+
+      const cardText = await resultCards[i].textContent().catch(() => '');
+      if (canonical(cardText || '').includes(canonical(feature))) {
+        foundMatch = true;
+        continue;
+      }
+
+      const featureIcon = resultCards[i].locator(`[class*="wifi"], [class*="amenity"], [data-feature="${feature}"]`);
+      const iconCount = await featureIcon.count();
+      if (iconCount > 0) {
+        foundMatch = true;
+        continue;
+      }
+
+      const featuresList = resultCards[i].locator('.features, .amenities, [class*="facility"]');
+      const featuresText = await featuresList.textContent().catch(() => '');
+      if (canonical(featuresText || '').includes(canonical(feature))) {
+        foundMatch = true;
+      }
+    }
+
+    if (!foundMatch) {
+      throw new Error(`Feature "${feature}" not visibly displayed in sampled result cards`);
+    }
   }
 
   /**
@@ -2166,58 +1663,7 @@ export class SearchPage extends HelperBase {
    * @param {number} minNights - Minimum number of nights expected
    */
   async assertAllResultsMeetMinNights(minNights: number): Promise<void> {
-    try {
-      this.logInfo(`📌 Validating ALL results meet minimum ${minNights} nights...`);
-
-      // Guard against closed page
-      if (!this.checkPageAlive('assertAllResultsMeetMinNights')) {
-        throw new Error('Page closed - cannot validate minimum nights');
-      }
-
-      // Prefer direct badge presence over waiting on container visibility
-      const badgeCount = await this.nightsBadges.count().catch(() => 0);
-
-      if (badgeCount === 0) {
-        const hasContainer = await this.searchResults.count().catch(() => 0);
-        throw new Error(`❌ No night badges found (container=${hasContainer > 0 ? 'present' : 'missing'}) - cannot validate filter`);
-      }
-
-      this.logInfo(`Found ${badgeCount} result cards with night badges`);
-
-      let allValid = true;
-      const invalidCards: string[] = [];
-
-      for (let i = 0; i < badgeCount; i++) {
-        const badgeText = await this.nightsBadges.nth(i).textContent().catch(() => '');
-        const nightsMatch = badgeText?.match(/(\d+)\s*Nights?/i);
-        
-        if (!nightsMatch) {
-          allValid = false;
-          invalidCards.push(`Card ${i + 1}: unparseable text "${badgeText}"`);
-          continue;
-        }
-
-        const actualNights = parseInt(nightsMatch[1], 10);
-        if (actualNights < minNights) {
-          allValid = false;
-          invalidCards.push(`Card ${i + 1}: ${actualNights} nights (< ${minNights})`);
-        } else {
-          this.logInfo(`  ✓ Card ${i + 1}: ${actualNights} nights`);
-        }
-      }
-
-      if (!allValid) {
-        const errorMsg = `❌ ${invalidCards.length}/${badgeCount} cards have < ${minNights} nights:\n  ${invalidCards.join('\n  ')}`;
-        throw new Error(errorMsg);
-      }
-
-      this.logInfo(`✓ All ${badgeCount} cards meet minimum ${minNights} nights requirement`);
-
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      this.logInfo(`❌ Failed to validate minimum nights: ${errorMessage}`);
-      throw error;
-    }
+    await this.validateResultsContainNights(minNights);
   }
 
   /**

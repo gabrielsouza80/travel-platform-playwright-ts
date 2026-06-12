@@ -29,8 +29,8 @@ export class ComponentsPage extends HelperBase {
     // ============================
     readonly headerLogo = this.page.locator('a.header-logo');
     readonly headerNavItems = this.page.locator('a.menu-list__item-link');
-    readonly btnRecentlyViewedHeader = this.page.locator('a.top-bar__info-link');
-    readonly resultRecentlyViewedHeader = this.page.locator('div.top-bar__rv-no-result');
+    readonly btnFavouritesHeader = this.page.locator('a.top-bar__info-link').filter({ hasText: /Favourites/i });
+    readonly resultFavouritesHeader = this.page.locator('.top-bar__rv-no-result, .top-bar__favourites-no-result, [class*="favourite"]').filter({ hasText: /no|empty|favourite/i }).first();
     readonly btnAccessCustomerPortal = this.page.locator('a[href*="customerportal"]');
     readonly btnReviewLinkHeader = this.page.locator('a.header-headline__review-link');
     readonly phoneLocatorHeader = this.page.locator('span.InfinityNumber').first();
@@ -51,12 +51,7 @@ export class ComponentsPage extends HelperBase {
     // CONTACT SECTION LOCATORS
     // ============================
     // ID > Class > CSS > XPath
-    readonly contactPhoneTitle = this.page.locator('div.contact-block__title').first();
-    readonly contactPhoneNumber = this.page.locator('span.InfinityNumber');
-    readonly contactEmailTitle = this.page.locator('div.contact-block__title').nth(1);
-    readonly contactEmailButton = this.page.locator('button[onclick*="enquire"]');
-    readonly contactNewsletterTitle = this.page.locator('div.contact-block__title').nth(2);
-    readonly contactNewsletterButton = this.page.locator('button[onclick*="signup"]');
+    readonly footerContactItems = this.page.locator('footer .sob-footer-links-container .link-item');
 
     constructor(page: Page) {
         super(page);
@@ -89,6 +84,7 @@ export class ComponentsPage extends HelperBase {
 
         // Count total navigation items in header
         const count = await this.headerNavItems.count();
+        expect(count).toBeGreaterThan(0);
         this.logInfo(`Detected ${count} header navigation items`);
 
         this.logDivider();
@@ -227,50 +223,48 @@ export class ComponentsPage extends HelperBase {
     }
 
     // ============================================================
-    // 🔵 RECENTLY VIEWED — PAGE-SPECIFIC FUNCTIONS
+    // 🔵 FAVOURITES — PAGE-SPECIFIC FUNCTIONS
     // ============================================================
 
-    async validateRecentlyViewedButtonText(): Promise<void> {
+    async validateFavouritesButtonText(): Promise<void> {
 
 
         // Extract button text for validation
-        const text = (await this.btnRecentlyViewedHeader.innerText()).trim();
-        this.logInfo(`Recently Viewed button text: "${text}"`);
+        const text = (await this.btnFavouritesHeader.innerText()).trim();
+        this.logInfo(`Favourites button text: "${text}"`);
 
-        // Verify button contains expected text
-        await expect(this.btnRecentlyViewedHeader).toHaveText(/recently viewed/i);
-        this.logInfo("✓ Recently Viewed button text is correct");
+        await expect(this.btnFavouritesHeader).toHaveText(/favourites/i);
 
         this.logDivider();
     }
 
-    async clickRecentlyViewedButton(): Promise<void> {
+    async clickFavouritesButton(): Promise<void> {
 
 
         // Click button (Playwright auto-waits for actionability)
-        await this.btnRecentlyViewedHeader.click();
+        await this.btnFavouritesHeader.click();
 
-        this.logInfo("✓ Recently Viewed button clicked");
+        this.logInfo("✓ Favourites button clicked");
         this.logDivider();
     }
 
-    async validateRecentlyViewedPanel(): Promise<void> {
+    async validateFavouritesPanel(): Promise<void> {
 
 
         // Extract panel message
-        const txt = (await this.resultRecentlyViewedHeader.innerText()).trim();
+        const txt = (await this.resultFavouritesHeader.innerText()).trim();
         this.logInfo(`Panel text: "${txt}"`);
 
         // Ensure panel appears after click
-        await expect(this.resultRecentlyViewedHeader).toBeVisible();
-        this.logInfo("✓ Recently Viewed panel is visible");
+        await expect(this.resultFavouritesHeader).toBeVisible();
+        this.logInfo("✓ Favourites panel is visible");
 
         this.logDivider();
     }
 
-    async validateRecentlyViewedButton(): Promise<void> {
-        await this.clickRecentlyViewedButton();
-        await this.validateRecentlyViewedPanel();
+    async validateFavouritesButton(): Promise<void> {
+        await this.clickFavouritesButton();
+        await this.validateFavouritesPanel();
     }
 
     // ============================================================
@@ -291,45 +285,10 @@ export class ComponentsPage extends HelperBase {
         this.logDivider();
     }
 
-    async clickCustomerPortalButton(): Promise<void> {
-
-
-        // Click button (Playwright auto-waits for actionability)
-        await this.btnAccessCustomerPortal.click();
-
-        this.logInfo("✓ Customer Portal button clicked");
-        this.logDivider();
-    }
-
-    async waitForCustomerPortalAjax(): Promise<void> {
-
-
-        const bookingWelcomeMessage = this.page.locator('text=Welcome to My Booking!');
-
-        // Wait for AJAX-loaded content to appear
-        const text = (await bookingWelcomeMessage.innerText()).trim();
-        this.logInfo(`✓ AJAX content loaded: "${text}"`);
-
-        this.logDivider();
-    }
-
-    async validateCustomerPortalFields(): Promise<void> {
-
-
-        // Define required fields to check
-        const requiredBookingFields = [
-            { fieldLocator: this.page.locator('#LeadBookerSurname'), label: "Surname field" },
-            { fieldLocator: this.page.locator('#BookingId'), label: "Booking ID field" }
-        ];
-
-        // Verify each required field is visible
-        for (const field of requiredBookingFields) {
-            this.logInfo(`Validating ${field.label}...`);
-            await expect(field.fieldLocator).toBeVisible();
-            this.logInfo(`✓ ${field.label} is visible`);
-        }
-
-        this.logDivider();
+    async validateCustomerPortalDestination(): Promise<void> {
+        const href = await this.btnAccessCustomerPortal.getAttribute('href');
+        expect(href).toBeTruthy();
+        expect(new URL(href!).hostname).toBe('example.com');
     }
 
     // ============================================================
@@ -350,16 +309,6 @@ export class ComponentsPage extends HelperBase {
         this.logDivider();
     }
 
-    async clickRatingsAndReviews(): Promise<void> {
-
-
-        // Click reviews link (Playwright auto-waits for actionability)
-        await this.btnReviewLinkHeader.click();
-
-        this.logInfo("✓ Ratings & Reviews link clicked");
-        this.logDivider();
-    }
-
     async validateRatingsAndReviewsRedirect(): Promise<void> {
 
 
@@ -371,20 +320,14 @@ export class ComponentsPage extends HelperBase {
             throw new Error("❌ TC — Ratings & Reviews link has no valid href.");
         }
 
-        // Open link in new tab and verify destination
-        await this.openAndValidateUrl(url, /reviews/i);
-
-        this.logInfo("✓ Ratings & Reviews redirects correctly");
-        this.logDivider();
-    }
-
-    async validateReviewsPageTitle(): Promise<void> {
-
-
-        // Verify page title contains "Reviews"
-        await expect(this.page).toHaveTitle(/Reviews/i);
-
-        this.logInfo("✓ Reviews page title is correct");
+        const reviewPage = await this.page.context().newPage();
+        try {
+            await reviewPage.goto(url, { waitUntil: 'domcontentloaded' });
+            await expect(reviewPage).toHaveURL(/customer-reviews/i);
+            await expect(reviewPage).toHaveTitle(/Reviews/i);
+        } finally {
+            await reviewPage.close();
+        }
         this.logDivider();
     }
 
@@ -728,7 +671,7 @@ export class ComponentsPage extends HelperBase {
     // ============================================================
     // 🔵 TC28 — Validate "Search by Holiday ID" in Footer
     // ============================================================
-    async validateHolidayIdSearch(holidayIdData?: { inputPlaceholder: string; buttonText: string; description: string }): Promise<void> {
+    async validateHolidayIdSearch(holidayIdData?: { inputPlaceholder: string; triggerText: string; submitText: string; description: string }): Promise<void> {
 
 
         // Navigate to footer section
@@ -739,7 +682,7 @@ export class ComponentsPage extends HelperBase {
         this.logInfo("✓ Holiday ID container visible");
 
         // Check button text is correct
-        const expectedButtonText = holidayIdData?.buttonText || "Search by Holiday ID";
+        const expectedButtonText = holidayIdData?.triggerText || "Search by Holiday ID";
         await expect(this.btnSearchByHolidayId).toHaveText(new RegExp(expectedButtonText, "i"));
         this.logInfo(`✓ '${expectedButtonText}' button text OK`);
 
@@ -747,16 +690,17 @@ export class ComponentsPage extends HelperBase {
         await this.btnSearchByHolidayId.click();
         this.logInfo("✓ Clicked 'Search by Holiday ID' button");
 
-        // Check input field is present
+        await expect(this.holidayIdInput).toBeVisible();
         this.logInfo("✓ Holiday ID input field visible");
 
         // Log placeholder text for reference
         const placeholder = await this.holidayIdInput.getAttribute("placeholder");
-        const expectedPlaceholder = holidayIdData?.inputPlaceholder || "Enter your holiday ID";
+        const expectedPlaceholder = holidayIdData?.inputPlaceholder || "Enter Holiday ID";
         this.logInfo(`Input placeholder: "${placeholder}" (expected: "${expectedPlaceholder}")`);
+        expect(placeholder).toBe(expectedPlaceholder);
 
-        // Verify search button is present
         await expect(this.holidayIdSearchButton).toBeVisible();
+        await expect(this.holidayIdSearchButton).toHaveText(new RegExp(holidayIdData?.submitText || 'Search', 'i'));
         this.logInfo("✓ Search button inside Holiday ID form visible");
 
         this.logInfo("✓ TC28 PASSED: Holiday ID search validated successfully");
@@ -768,117 +712,22 @@ export class ComponentsPage extends HelperBase {
     // ============================================================
 
     async validateContactPhoneBlock(phoneBlock?: { type?: string; title?: string;[key: string]: any }): Promise<void> {
-        const startUrl = this.page.url();
-        try {
-            // Wait for contact phone title to be visible
-            await this.contactPhoneTitle.waitFor({ state: 'visible' }).catch(() => { });
-
-            // Extract and verify phone block title
-            const title = this.normalizeText(await this.contactPhoneTitle.innerText().catch(() => 'Phone'));
-            const expectedTitle = phoneBlock?.title || 'Phone';
-            this.logInfo(`Phone block title: "${title}" (expected: "${expectedTitle}")`);
-
-            // Extract phone number text
-            const phoneText = (await this.contactPhoneNumber.innerText().catch(() => 'N/A')).trim();
-            this.logInfo(`Phone number: "${phoneText}"`);
-
-            // Click phone number and verify navigation
-            try {
-                if (!this.checkPageAlive('contact phone validation')) return;
-                const count = await this.contactPhoneNumber.count();
-                if (count > 0) {
-                    await this.contactPhoneNumber.click();
-                    await expect(this.page).toHaveURL(/contact-us/i);
-                    this.logInfo('✓ Phone block navigation OK → contact-us page');
-                }
-            } catch (err) {
-                // Navigation may have failed or page closed
-            }
-        } catch (error) {
-            this.logInfo(`⚠ Contact phone block validation issue: ${error}`);
-        } finally {
-            // Restore original page for the next contact-block validation
-            if (!this.page.isClosed() && this.page.url() !== startUrl) {
-                await this.page.goto(startUrl, { waitUntil: 'domcontentloaded' }).catch(() => { });
-            }
-        }
-
-        this.logDivider();
+        const item = this.footerContactItems.nth(0);
+        await expect(item.locator('.footer-text-signature')).toHaveText(phoneBlock?.title || 'Speak to a ski expert');
+        await expect(item.locator('.InfinityNumber').first()).toContainText(/\d{3,}/);
     }
 
     async validateContactEmailBlock(emailBlock?: { type?: string; title?: string;[key: string]: any }): Promise<void> {
-        const startUrl = this.page.url();
-        try {
-            // Wait for contact email title to be visible
-            await this.contactEmailTitle.waitFor({ state: 'visible' }).catch(() => { });
-
-            // Extract and verify email block title
-            const title = this.normalizeText(await this.contactEmailTitle.innerText().catch(() => 'Email'));
-            const expectedTitle = emailBlock?.title || 'Email';
-            this.logInfo(`Email block title: "${title}" (expected: "${expectedTitle}")`);
-
-            // Extract button text
-            const buttonText = this.normalizeText(await this.contactEmailButton.innerText().catch(() => 'Contact'));
-            this.logInfo(`Email button text: "${buttonText}"`);
-
-            // Click enquire button and verify navigation
-            try {
-                if (!this.checkPageAlive('contact email validation')) return;
-                const count = await this.contactEmailButton.count();
-                if (count > 0) {
-                    await this.contactEmailButton.click().catch(() => { });
-                    await expect(this.page).toHaveURL(/enquire/i).catch(() => { });
-                    this.logInfo('✓ Email block navigation OK → enquire page');
-                }
-            } catch (err) {
-                // Navigation may have failed or page closed
-            }
-        } catch (error) {
-            this.logInfo(`⚠ Contact email block validation issue: ${error}`);
-        } finally {
-            // Restore original page for the next contact-block validation
-            if (!this.page.isClosed() && this.page.url() !== startUrl) {
-                await this.page.goto(startUrl, { waitUntil: 'domcontentloaded' }).catch(() => { });
-            }
-        }
-        this.logDivider();
+        const item = this.footerContactItems.nth(1);
+        await expect(item.locator('.footer-text-signature')).toHaveText(emailBlock?.title || 'Email about a ski holiday');
+        await expect(item.locator('.footer-contact-number')).toHaveText(/Enquire/i);
+        await expect(item.locator('.footer-contact-number')).toHaveAttribute('onclick', /\/enquire/);
     }
     async validateContactNewsletterBlock(newsletterBlock?: { type?: string; title?: string;[key: string]: any }): Promise<void> {
-        const startUrl = this.page.url();
-        try {
-            // Wait for contact newsletter title to be visible
-            await this.contactNewsletterTitle.waitFor({ state: 'visible' }).catch(() => { });
-
-            // Extract and verify newsletter block title
-            const title = this.normalizeText(await this.contactNewsletterTitle.innerText().catch(() => 'Newsletter'));
-            const expectedTitle = newsletterBlock?.title || 'Newsletter';
-            this.logInfo(`Newsletter block title: "${title}" (expected: "${expectedTitle}")`);
-
-            // Extract button text
-            const buttonText = this.normalizeText(await this.contactNewsletterButton.innerText().catch(() => 'Sign up'));
-            this.logInfo(`Newsletter button text: "${buttonText}"`);
-
-            // Click sign up button and verify navigation
-            try {
-                if (!this.checkPageAlive('contact newsletter validation')) return;
-                const count = await this.contactNewsletterButton.count();
-                if (count > 0) {
-                    await this.contactNewsletterButton.click().catch(() => { });
-                    await expect(this.page).toHaveURL(/signup/i).catch(() => { });
-                    this.logInfo('✓ Newsletter block navigation OK → signup page');
-                }
-            } catch (err) {
-                // Navigation may have failed or page closed
-            }
-        } catch (error) {
-            this.logInfo(`⚠ Contact newsletter block validation issue: ${error}`);
-        } finally {
-            // Restore original page for any subsequent assertions
-            if (!this.page.isClosed() && this.page.url() !== startUrl) {
-                await this.page.goto(startUrl, { waitUntil: 'domcontentloaded' }).catch(() => { });
-            }
-        }
-        this.logDivider();
+        const item = this.footerContactItems.nth(2);
+        await expect(item.locator('.footer-text-signature')).toHaveText(newsletterBlock?.title || 'Subscribe to our newsletter');
+        await expect(item.locator('.footer-contact-number')).toHaveText(/Sign up/i);
+        await expect(item.locator('.footer-contact-number')).toHaveAttribute('onclick', /\/signup/);
     }
 
     async validateContactSection(): Promise<void> {
@@ -902,7 +751,7 @@ export class ComponentsPage extends HelperBase {
             this.logInfo(`Checking seal: ${seal.name}`);
 
             // Try multiple strategies to find the seal
-            const sealLocator = this.page.locator(`img[alt*="${seal.altText}" i], a[href*="${seal.urlPattern}" i] img, a[title*="${seal.name}" i] img`).first();
+            const sealLocator = this.page.locator(`footer img[alt*="${seal.altText}" i], footer a[href*="${seal.urlPattern}" i] img, footer a[title*="${seal.name}" i] img`).first();
 
             await expect(sealLocator).toBeVisible();
             this.logInfo(`✓ ${seal.name} seal is visible`);
@@ -917,39 +766,17 @@ export class ComponentsPage extends HelperBase {
      * @param {Array} seals - Array of seal objects
      */
     async validateTrustSealsLinks(seals: any[]): Promise<void> {
-
-
-        let linkCount = 0;
         for (const seal of seals) {
-            this.logInfo(`Checking ${seal.name}`);
+            const sealImage = this.page.locator(`footer img[alt*="${seal.altText}" i]`).first();
+            const sealLink = this.page.locator(`footer a[href*="${seal.urlPattern}" i]`).first();
+            await expect(sealImage).toBeVisible();
 
-            // First, find the seal element (image or link)
-            const sealImage = this.page.locator(`img[alt*="${seal.altText}" i]`).first();
-
-            // Check if it's wrapped in an anchor or if there's a nearby anchor with the urlPattern
-            const sealLink = this.page.locator(`a[href*="${seal.urlPattern}" i]`).first();
-            const linkCount_check = await sealLink.count();
-
-            if (linkCount_check > 0) {
-                // This seal is clickable
+            if (seal.clickable) {
                 await expect(sealLink).toBeVisible();
-
-                // Verify it's an anchor element
-                const tagName = await sealLink.evaluate(el => el.tagName.toLowerCase());
-                expect(tagName).toBe('a');
-
-                // Verify href is not empty
                 const href = await sealLink.getAttribute('href');
                 expect(href).toBeTruthy();
-                this.logInfo(`✓ ${seal.name} is a clickable link with href: ${href}`);
-                linkCount++;
-            } else {
-                // This seal is not clickable (just an image)
-                this.logInfo(`ℹ ${seal.name} is a non-clickable image (informational only)`);
             }
         }
-
-        this.logInfo(`✓ Found ${linkCount} clickable trust seals out of ${seals.length} total`);
         this.logDivider();
     }
 
@@ -965,21 +792,14 @@ export class ComponentsPage extends HelperBase {
             this.logInfo(`Checking ${seal.name} URL format`);
 
             // Only validate if there's a link for this seal
-            const sealLink = this.page.locator(`a[href*="${seal.urlPattern}" i]`).first();
+            const sealLink = this.page.locator(`footer a[href*="${seal.urlPattern}" i]`).first();
             const linkExists = await sealLink.count();
 
-            if (linkExists > 0) {
+            if (seal.clickable) {
+                expect(linkExists).toBeGreaterThan(0);
                 const href = await sealLink.getAttribute('href');
-
-                if (href) {
-                    // Check if URL contains expected pattern
-                    const containsPattern = href.toLowerCase().includes(seal.urlPattern.toLowerCase());
-                    expect(containsPattern).toBeTruthy();
-                    this.logInfo(`✓ ${seal.name} URL contains expected pattern: ${seal.urlPattern}`);
-                    validatedCount++;
-                }
-            } else {
-                this.logInfo(`ℹ ${seal.name} has no URL to validate (non-clickable)`);
+                expect(href?.toLowerCase()).toContain(seal.urlPattern.toLowerCase());
+                validatedCount++;
             }
         }
 
@@ -1002,7 +822,7 @@ export class ComponentsPage extends HelperBase {
             this.logInfo(`Checking ${platform.name} icon`);
 
             // Try multiple strategies to find the social media icon
-            const iconLocator = this.page.locator(`a[href*="${platform.urlPattern}" i], a[title*="${platform.name}" i], a[aria-label*="${platform.name}" i]`).first();
+            const iconLocator = this.page.locator(`footer a[href*="${platform.urlPattern}" i], footer a[title*="${platform.name}" i], footer a[aria-label*="${platform.name}" i]`).first();
 
             await expect(iconLocator).toBeVisible();
             this.logInfo(`✓ ${platform.name} icon is visible`);
@@ -1022,7 +842,7 @@ export class ComponentsPage extends HelperBase {
         for (const platform of platforms) {
             this.logInfo(`Checking ${platform.name} link`);
 
-            const iconLink = this.page.locator(`a[href*="${platform.urlPattern}" i], a[title*="${platform.name}" i], a[aria-label*="${platform.name}" i]`).first();
+            const iconLink = this.page.locator(`footer a[href*="${platform.urlPattern}" i], footer a[title*="${platform.name}" i], footer a[aria-label*="${platform.name}" i]`).first();
 
             // Verify it's an anchor element
             const tagName = await iconLink.evaluate(el => el.tagName.toLowerCase());
@@ -1048,7 +868,7 @@ export class ComponentsPage extends HelperBase {
         for (const platform of platforms) {
             this.logInfo(`Checking ${platform.name} URL format`);
 
-            const iconLink = this.page.locator(`a[href*="${platform.urlPattern}" i], a[title*="${platform.name}" i], a[aria-label*="${platform.name}" i]`).first();
+            const iconLink = this.page.locator(`footer a[href*="${platform.urlPattern}" i], footer a[title*="${platform.name}" i], footer a[aria-label*="${platform.name}" i]`).first();
             const href = await iconLink.getAttribute('href');
 
             if (href) {
@@ -1059,10 +879,10 @@ export class ComponentsPage extends HelperBase {
 
                 // Optionally check against expected URL if provided
                 if (platform.expectedUrl) {
-                    const urlsMatch = href.toLowerCase().includes(platform.expectedUrl.toLowerCase().replace('https://', '').replace('www.', ''));
-                    if (urlsMatch) {
-                        this.logInfo(`✓ ${platform.name} URL matches expected: ${platform.expectedUrl}`);
-                    }
+                    const actual = new URL(href);
+                    const expected = new URL(platform.expectedUrl);
+                    expect(actual.hostname.replace(/^www\./, '')).toBe(expected.hostname.replace(/^www\./, ''));
+                    expect(actual.pathname.replace(/\/$/, '')).toBe(expected.pathname.replace(/\/$/, ''));
                 }
             }
         }

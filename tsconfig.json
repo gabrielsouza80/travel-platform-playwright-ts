@@ -10,8 +10,7 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
     "types": ["node", "playwright"],
-    "skipLibCheck": true,
-    "ignoreDeprecations": "6.0"
+    "skipLibCheck": true
   },
   "include": ["tests/**/*.ts", "pages/**/*.ts", "utils/**/*.ts"]
 }

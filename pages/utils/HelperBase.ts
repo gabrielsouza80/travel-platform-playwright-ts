@@ -115,9 +115,6 @@ export class HelperBase {
   async acceptCookies(): Promise<void> {
     if (!this.checkPageAlive('acceptCookies')) return;
 
-    // Add delay to avoid bot detection during cookie acceptance
-    await this.page.waitForTimeout(500);
-
     const selectors = [
       'button:has-text("Accept Cookies & Close")',
       'button:has-text("Accept")',
@@ -133,14 +130,8 @@ export class HelperBase {
         const count = await btn.count().catch(() => 0);
         if (!count) continue;
 
-        // Additional delay before clicking
-        await this.page.waitForTimeout(300);
-
         await btn.click();
-
-        // Wait after clicking to ensure page processes the action
-        await this.page.waitForTimeout(500);
-
+        await expect(btn).toBeHidden();
         return;
       } catch (error) {
         // If page closed, log and return gracefully
@@ -567,38 +558,4 @@ export class HelperBase {
     }
   }
 
-  // ============================================================
-  // 🔵 BLOCK SLEEKNOTE (Popup Blocking)
-  // ============================================================
-  /**
-   * Block Sleeknote popups by injecting CSS and MutationObserver
-   */
-  async blockSleeknote(): Promise<void> {
-    await this.page.evaluate(() => {
-      const style = document.createElement('style');
-      style.textContent = `
-        [class*="sleeknote"],
-        sleeknote-top,
-        sleeknote-bottom,
-        sleeknote-left,
-        sleeknote-right {
-          display: none !important;
-          visibility: hidden !important;
-          opacity: 0 !important;
-          pointer-events: none !important;
-        }
-      `;
-      document.head.appendChild(style);
-
-      const observer = new MutationObserver(() => {
-        const sleeknoteElements = document.querySelectorAll('[class*="sleeknote"], sleeknote-top, sleeknote-bottom, sleeknote-left, sleeknote-right');
-        sleeknoteElements.forEach(el => el.remove());
-      });
-
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true
-      });
-    });
-  }
 }
