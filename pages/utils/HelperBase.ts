@@ -27,11 +27,10 @@ export class HelperBase {
     }
   }
 
-  // Click securely on selector or locator (wait for visibility first).
+  // Clicks a selector or locator and fails if it cannot be clicked.
   protected async safeClick(target: string | Locator, timeout = 5000): Promise<void> {
     const locator = typeof target === 'string' ? this.page.locator(target) : target;
-    await this.waitForVisible(locator, timeout).catch(() => null);
-    await locator.click({ timeout }).catch(() => null);
+    await locator.click({ timeout });
   }
 
   async waitSpinnerToDisappear(timeout = 20000): Promise<void> {
@@ -43,58 +42,25 @@ export class HelperBase {
     }
   }
 
-  // Try closing the cookie banner using different (site-specific) selectors.
-  async acceptCookies() {
-    try {
-      // Try multiple ways to find and click the button.
-      const button = await this.page.locator('button:has-text("Accept Cookies & Close")').first();
-
-      if (await button.isVisible({ timeout: 5000 })) {
-        await button.click({ timeout: 5000 });
-        await this.page.waitForTimeout(500);
-      }
-    } catch (e) {
-      // If you haven't found it one way, try other ways.
-      try {
-        const altButton = await this.page.locator('button:has-text("Accept")').first();
-        if (await altButton.isVisible({ timeout: 3000 })) {
-          await altButton.click();
-          await this.page.waitForTimeout(500);
-        }
-      } catch (e2) {
-        // The cookie banner may not exist or has already been closed.
-        console.log('Cookie banner não encontrado ou já foi fechado');
-      }
-    }
+  // The banner is optional, but if it appears it must close.
+  async acceptCookies(): Promise<void> {
+    const button = this.page.locator('button:has-text("Accept")').first();
+    if (!await this.waitForVisible(button)) return;
+    await button.click();
+    await expect(button).toBeHidden();
   }
 
-  // validateRedirectButton: opens the link in a new tab and validates the URL (specific to the site)
-  async validateRedirectButton(button: Locator | null, expectedUrl: string): Promise<void> {
+  // Confirms that the link points to the expected path and that the page opens.
+  async validateRedirectButton(link: Locator, expectedPath: string): Promise<void> {
+    const href = await link.getAttribute('href');
+    expect(href, 'o link deve ter URL').toBeTruthy();
+    const url = new URL(href!, this.page.url());
+    expect(url.pathname).toBe(expectedPath);
 
-    // If you have a locator, try extracting href.
-    let urlToOpen = expectedUrl;
-
-    if (button) {
-      const href = await button.getAttribute('href');
-      urlToOpen = href && !href.startsWith("http")
-        ? new URL(href, this.page.url()).toString()
-        : (href || expectedUrl);
-    }
-
-    // Open new tab
-    const newPage = await this.page.context().newPage();
-
-    await newPage.goto(urlToOpen, {
-      waitUntil: "domcontentloaded",
-      timeout: 60000,
-    });
-
-    // Validate URL
-    await expect(newPage).toHaveURL(new RegExp(urlToOpen, 'i'));
-
-    console.log(`✓ Validated: ${urlToOpen}`);
-
-    await newPage.close();
+    const tab = await this.page.context().newPage();
+    const response = await tab.goto(url.href, { waitUntil: 'domcontentloaded' });
+    expect(response?.status(), `estado HTTP de ${url.pathname}`).toBeLessThan(400);
+    await tab.close();
   }
 
   // extractFullUrl: automatically generates absolute URLs (site-specific)

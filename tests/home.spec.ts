@@ -14,8 +14,8 @@ test.describe('Home Page', () => {
   });
 
 
-// TC 1 — Validate Iglu Ski Logo: checks for redirection when clicking on the logo
-  test('Validar Logo da Iglu Ski', async ({ page }) => {
+// TC 1 — Validate platform logo: checks for redirection when clicking on the logo
+  test('Validar logo da plataforma', async ({ page }) => {
     const pm = new PageManager(page);
     await pm.onHomePage().validateLogo();
   });

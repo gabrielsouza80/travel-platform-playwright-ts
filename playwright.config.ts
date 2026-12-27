@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL = process.env.BASE_URL;
+if (!baseURL) {
+  throw new Error('Define a variável BASE_URL antes de correr os testes.');
+}
+
 export default defineConfig({
   testDir: './tests',
 
@@ -13,7 +18,6 @@ export default defineConfig({
   // Default Settings
   fullyParallel: true,
   use: {
-    headless: false,
     viewport: { width: 1280, height: 720 },
     ignoreHTTPSErrors: true,
 
@@ -25,7 +29,7 @@ export default defineConfig({
     trace: 'on-first-retry',
 
     // Base URL
-    baseURL: 'https://www.igluski.com/',
+    baseURL,
 
     // Specific timeouts
     actionTimeout: 90_000,

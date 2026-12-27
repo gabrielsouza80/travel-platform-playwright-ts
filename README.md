@@ -1,85 +1,47 @@
-# Igluski-Playwright-ts
-End-to-end QA project including automated tests for search and booking flows on IgluSki's demo holiday website using Playwright + TypeScript.
+# Travel Platform: Playwright + TypeScript
 
-🏔️ **Automated QA Project – IgluSki Holiday**
-This repository presents an end-to-end QA case study based on the holiday booking website **IgluSki**:  
-🔗 [https://www.igluski.com/](https://www.igluski.com/)
+Testes end-to-end de uma plataforma de reservas de viagens. O nome e o endereço do cliente foram omitidos.
 
----
+Projeto desenvolvido em colaboração com um colega de equipa.
 
-## 🎯 Purpose
-Demonstrate the ability to plan, organize, and execute **automated end-to-end tests** for a holiday booking platform, following professional QA practices with Playwright and TypeScript.
+## O que é testado
 
----
+- **Página inicial:** logo, menus, contactos no cabeçalho, itens vistos recentemente e links do rodapé
+- **Pesquisa e reserva:** pesquisa por país e percurso até à página de pagamento, sem concluir a compra
+- **Pedido de informação:** preenchimento do formulário e mensagens de campos obrigatórios
 
-## 📋 Activities Performed
-✅ Implemented Page Object Model (POM) for maintainable automation  
-🧠 Defined test scenarios for the main user flows (search, filter, results, booking)  
-🧾 Wrote automated test cases covering both positive and boundary scenarios  
-🔍 Executed tests with screenshots and HTML reports  
-🐞 Validated core functionality without performing real purchases (production environment)  
-📄 Structured documentation for technical and non-technical readers
+## Como está organizado
 
----
-
-## 🧪 Test Coverage
-- Homepage loading and UI elements validation  
-- Search for holidays by destination, dates, and number of guests  
-- Apply filters (price range, resort, ratings)  
-- Results page validation and navigation  
-- Holiday detail page validation  
-- Start booking process without finalizing payment  
-
----
-
-## 🧰 Tools Used
-- **Playwright** – test automation framework  
-- **TypeScript** – typed scripting for maintainability  
-- Node.js – project runtime  
-- HTML reports (Playwright Test Reporter)  
-- Screenshots for test evidence  
-
----
-
-## 📁 Repository Structure
+```text
+tests/        cenários: home, search e enquire
+pages/        Page Objects, um por página
+pages/utils/  ações comuns e gerador de dados de teste
 ```
-├── tests/ # End-to-end test scripts
-│ ├── search.spec.ts
-│ ├── filters.spec.ts
-│ ├── booking.spec.ts
-├── pages/ # Page Objects
-│ ├── home.page.ts
-│ ├── search.page.ts
-│ ├── results.page.ts
-│ ├── holiday.page.ts
-├── playwright.config.ts # Playwright configuration
-├── package.json # Node.js project dependencies
-├── tsconfig.json # TypeScript configuration
-└── README.md # Project documentation
-```
----
 
-## ▶️ How to Run the Tests
+## Como correr
 
-1. Clone the repository:
-git clone https://github.com/gabrielsouza80/igluski-playwright-ts
- cd igluski-playwright-ts
+O endereço do site não está no código. É preciso defini-lo na variável `BASE_URL`.
 
-2. Install dependencies:
-npm install
-
-3. Install browsers:
-npx playwright install
-
-4. Run all tests:
-npx playwright test
-
-5. Run tests with UI:
-npx playwright test --ui
-
-6. Show HTML report:
+```bash
+npm ci
+npx playwright install chromium
+BASE_URL=https://endereco-do-site npx playwright test
 npx playwright show-report
+```
 
-👤 Author
-Gabriel Souza – QA Automation Engineer
-Technologies: Playwright · TypeScript · Node.js · End-to-End Automation
+No PowerShell: `$env:BASE_URL="https://endereco-do-site"; npx playwright test`
+
+## CI
+
+Cada push verifica os tipos e a lista de testes. Os testes E2E correm apenas manualmente, com o endereço guardado no secret `BASE_URL`.
+
+## Quando um teste falha
+
+- **Falha:** link sem URL, erro HTTP, página sem título, menu ou elemento em falta.
+- **Aviso no relatório:** links repetidos, links externos e títulos diferentes do texto do link.
+
+## Limitações conhecidas
+
+- A pesquisa ainda tem uma espera fixa de 1 segundo pelo autocomplete.
+- O formulário de pedido é preenchido, mas não enviado, para não criar pedidos reais.
+- O teste do carrossel está desativado.

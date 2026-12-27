@@ -1,5 +1,5 @@
 /**
- * Gerador de dados aleatórios para testes do Iglu Ski
+ * Gerador de dados aleatórios para testes da plataforma de viagens
  */
 
 /**

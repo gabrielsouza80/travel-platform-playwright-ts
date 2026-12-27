@@ -3,20 +3,19 @@ import { HomePage } from '../pages/home.page';
 import { SearchPage } from '../pages/search.page';
 import { BookingDetailsPage } from '../pages/bookingDetails.page';
 import { PeopleAndContactDetailsPage } from '../pages/people.page';
-import { PaymentPage } from '../pages/payment.page';
 import { AccommodationPage } from '../pages/accomodation.page';
 import { ExtrasPage } from '../pages/extras.page';
 import { TravelOptionsPage } from '../pages/travelOption.page';
 import { SummaryPage } from '../pages/summary.page';
 
-test.describe('Home Page', () => {
+test.describe('Search and Booking', () => {
   test.beforeEach(async ({ page }) => {
     const home = new HomePage(page);
     await home.navigateAndAcceptCookies(); 
   });
 
 
-  test('End-2-end test: Search and book holiday', async ({ page }) => {
+  test('Search by country shows results', async ({ page }) => {
     const home = new HomePage(page);
     const search = new SearchPage(page);
     await home.searchForCountry('France');
@@ -28,7 +27,6 @@ test.describe('Home Page', () => {
     const home = new HomePage(page);
     const search = new SearchPage(page);
     await home.searchForCountry('France');
-    await home.clickOnSearchButton()
     const resultsText = await search.hasSearchResults();
     expect(resultsText).toBeTruthy();
 
@@ -58,21 +56,21 @@ test.describe('Home Page', () => {
 
     const travelPage = new TravelOptionsPage(page);
 
-    await travelPage.isTravelPageLoaded();
+    await expect(travelPage.flightsSection).toBeVisible();
 
     await travelPage.continueToExtras();
 
     console.log('✓ Clicked Travel - Continue to Extras page');
 
     const extrasPage = new ExtrasPage(page);
-    await extrasPage.isExtrasPageLoaded()
+    await expect(extrasPage.adult1Dropdown.first()).toBeVisible();
     await extrasPage.continueToSummary();
 
     console.log('✓ Clicked Extras - Continue to Summary page');
 
     const summaryPage = new SummaryPage(page);
 
-    await summaryPage.isSummaryPageLoaded()
+    await expect(summaryPage.roomsAndBoardSection).toBeVisible();
     await summaryPage.clickBookOnline()
 
     console.log('✓ Clicked Summary - Continue to People page');
@@ -99,9 +97,7 @@ test.describe('Home Page', () => {
     console.log('✓ Clicked proceed to payment');
 
     // 8. Validate that we reached the payment page
-    const paymentPage = new PaymentPage(page);
-    const isOnPaymentPage = await paymentPage.isPaymentPageDisplayed();
-    expect(isOnPaymentPage).toBe(true);
+    await bookingPage.waitForPaymentPage(30_000);
 
     console.log('✓ Successfully reached payment page');
 

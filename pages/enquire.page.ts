@@ -1,6 +1,5 @@
 import { expect, Page, Locator } from '@playwright/test';
 import { HelperBase } from './utils/HelperBase';
-import config from '../playwright.config';
 import {
   generateTitle,
   generateFirstName,
@@ -36,13 +35,7 @@ export class EnquirePage extends HelperBase {
 
   async navigateAndAcceptCookies(): Promise<void> {
     await this.page.goto('/enquire', { waitUntil: 'load' });
-      try {
-        const timeout = (config as any)?.timeout ?? 5000;
-        await this.page.waitForLoadState('networkidle', { timeout });
-      } catch {
-        // networkidle may never occur (analytics, long-polling). Continue and
-        // wait for a key element to be visible so tests proceed deterministically.
-      }
+    await expect(this.firstNameInput).toBeVisible();
   }
 
   async isPageLoaded(): Promise<boolean> {
@@ -137,16 +130,17 @@ export class EnquirePage extends HelperBase {
     await this.enquireButton.click();
   }
 
-  async validateMandatoryFieldsErrorMessage() {
-    expect(await this.getErrorMessageForField('FirstName')).not.toBeNull();
-    expect(await this.getErrorMessageForField('LastName')).not.toBeNull();
-    expect(await this.getErrorMessageForField('PhoneNumber')).not.toBeNull();
-    expect(await this.getErrorMessageForField('Email')).not.toBeNull();
+  async validateMandatoryFieldsErrorMessage(): Promise<void> {
+    for (const field of ['FirstName', 'LastName', 'PhoneNumber', 'Email']) {
+      const message = this.page.locator(`[data-valmsg-for="${field}"]`);
+      await expect(message, `mensagem de erro do campo ${field}`).toHaveText(/\S/);
+    }
   }
 
-  async getErrorMessageForField(fieldName: string): Promise<string | null> {
-    const errorMessages = await this.page.locator(`[data-valmsg-for="${fieldName}"]`).textContent().catch(() => null);
-    return errorMessages;
+  async validateMandatoryFieldsAreFilled(): Promise<void> {
+    for (const input of [this.firstNameInput, this.lastNameInput, this.emailInput, this.phoneNumberInput]) {
+      await expect(input).toHaveValue(/\S/);
+    }
   }
 
   async isSubmissionSuccessful(): Promise<boolean> {

@@ -1,14 +1,15 @@
 {
-  "name": "igluski-playwright-ts",
+  "name": "travel-platform-playwright-ts",
   "version": "1.0.0",
-  "description": "End-to-end QA project including automated tests for search and booking flows on IgluSki's demo holiday website using Playwright + TypeScript.",
+  "description": "End-to-end UI tests for a travel booking platform with Playwright and TypeScript.",
   "main": "index.js",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",
     "test:report": "playwright show-report",
-    "install:browsers": "playwright install"
+    "install:browsers": "playwright install",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "playwright",
@@ -33,13 +34,5 @@
     "playwright-core": "^1.57.0",
     "undici-types": "^7.16.0"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/gabrielsouza80/igluski-playwright-ts.git"
-  },
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/gabrielsouza80/igluski-playwright-ts/issues"
-  },
-  "homepage": "https://github.com/gabrielsouza80/igluski-playwright-ts#readme"
+  "type": "commonjs"
 }

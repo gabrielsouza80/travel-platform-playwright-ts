@@ -1,4 +1,5 @@
 import { Page, Locator, expect } from '@playwright/test';
+import { LinkChecker, LinkItem } from './utils/LinkChecker';
 import { HelperBase } from './utils/HelperBase';
 import { Actions } from './utils/Actions';
 
@@ -10,7 +11,7 @@ export class HomePage extends HelperBase {
   private actions: Actions;
 
   // LOCATORS: Header and main navigation
-  readonly logoLink: Locator = this.page.locator('a[title="Iglu Ski logo"]');
+  readonly logoLink: Locator = this.page.locator('a[title$="logo" i]');
   readonly skiHolidaysLink: Locator = this.page.locator('(//a[@href="/ski-holidays"])[2]');
   readonly skiDestinationsLink: Locator = this.page.locator('a[href="/ski-resorts"]').first();
   readonly skiDealsLink: Locator = this.page.locator('(//a[contains(@href, "/ski-deals")])[2]');
@@ -52,31 +53,14 @@ export class HomePage extends HelperBase {
 
   async navigateAndAcceptCookies(): Promise<void> {
     await this.page.goto('/', { waitUntil: 'domcontentloaded' });
-    await this.page.waitForTimeout(1500);
     await this.acceptCookies();
- 
   }
 
-  async searchForCountry(text: string) {
-    try {
-      await this.countriesSearchInput.fill(text, { timeout: 5000 });
-      await this.page.waitForTimeout(1000);
-    } catch (error) {
-      console.warn('searchForCountry: fill failed, will still try to click search button', error);
-    } finally {
-      try {
-        await this.searchButton.click();
-      } catch (clickErr) {
-        console.error('searchForCountry: search button click failed', clickErr);
-      }
-    }
-  }
-
-
-  async searchForProperty(text: string) {
-    await this.propertiesSearchInput.fill(text, { timeout: 5000 });
-    await this.page.waitForTimeout(1000);
-    await this.propertiesSearchInput.press('Enter');
+  async searchForCountry(text: string): Promise<void> {
+    await this.countriesSearchInput.fill(text);
+    await expect(this.countriesSearchInput).toHaveValue(text);
+    await this.page.waitForTimeout(1000); // autocomplete: trocar por uma espera pela lista de sugestões
+    await this.searchButton.click();
   }
 
   // Action: Click the search button.
@@ -104,371 +88,88 @@ export class HomePage extends HelperBase {
 
   // VALIDATIONS: Collects contact information in the header.
   async validateHeaderContactInfo() {
-    const txtphoneLocatorHeader = await this.phoneLocatorHeader.innerText();
-    console.log(`Header Phone Info: ${txtphoneLocatorHeader}`);
-    const txtcontactusLink = await this.contactusLink.innerText();
-    console.log(`Header Contact Us Link Text: ${txtcontactusLink}`);
+    await expect(this.phoneLocatorHeader).toHaveText(/\d{3,}/);
+    await expect(this.contactusLink).toHaveText(/\S/);
     await this.validateRedirectButton(this.contactusLink, '/contact-us');
   }
 
   async validateRecentlyViewedButton() {
     await this.btnRecentlyViewedHeader.click();
     await expect(this.resultRecentlyViewedHeader).toBeVisible();
-    const txtResult = await this.resultRecentlyViewedHeader.innerText();
-    console.log(`Recently Viewed Result Text: ${txtResult}`);
   }
 
-  // VALIDATIONS: Validates main menus and submenus, titles, and duplicates.
-async validateMenuAndSubMenuNavigation(): Promise<void> {
-  const duplicatesSummary: Record<string, Array<{ label: string; duplicateWith: string; url: string }>> = {};
+  // VALIDATIONS: opens every menu and submenu link and fails with the full list of problems.
+  async validateMenuAndSubMenuNavigation(): Promise<void> {
+    const items = this.page.locator('li.menu-list__item');
+    await expect(items.first(), 'o menu principal deve ter itens').toBeAttached();
 
-  const validateTitleContains = async (page: Page, label: string): Promise<boolean> => {
-    const normalize = (txt: string) =>
-      txt.toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9\s]/gi, " ")
-        .trim();
+    const menus = await items.evaluateAll((elements) => elements.map((li) => {
+      const read = (a: Element | null) => ({
+        label: a?.textContent?.trim() ?? '',
+        href: a?.getAttribute('href') ?? null,
+      });
+      return {
+        main: read(li.querySelector('a')),
+        sublinks: Array.from(li.querySelectorAll('.submenu-list__block-item a')).map(read),
+      };
+    }));
 
-    const normalizedLabel = normalize(label);
+    const checker = new LinkChecker(this.page);
+    const failures: string[] = [];
 
-    try {
-      const h1TextRaw = await page.locator("h1").first().innerText();
-      const h1Text = normalize(h1TextRaw);
-      const labelWords = normalizedLabel.split(/\s+/).filter(w => w.length > 2);
-      const anyWordFound = labelWords.some(w => h1Text.includes(w));
-
-      if (anyWordFound) {
-        console.log(`✓ Valid title for "${label}" → "${h1TextRaw}"`);
-        return true;
-      }
-    } catch { }
-
-    console.warn(`⚠ No match found in <h1> for: "${label}"`);
-    return false;
-  };
-
-  const menusSnapshot = await this.page.$$eval("li.menu-list__item", (items) => {
-    return items.map((li) => {
-      const mainLink = li.querySelector("a");
-      const mainHref = mainLink ? mainLink.getAttribute("href") : null;
-      const mainLabel = mainLink ? (mainLink.textContent?.trim() || "") : (li.textContent?.trim() || "");
-      const subAnchors = Array.from(li.querySelectorAll(".submenu-list__block-item a"));
-      const sublinks = subAnchors.map((a) => ({
-        label: a.textContent?.trim() || "",
-        href: a.getAttribute("href")
-      }));
-      return { mainLabel, mainHref, sublinks };
-    });
-  });
-
-  console.log(`🌐 Validating ${menusSnapshot.length} main menus`);
-
-  for (const menu of menusSnapshot) {
-    const menuLabel = menu.mainLabel || "menu";
-    const menuHref = this.actions.extractFullUrlFromString(menu.mainHref);
-
-    console.log(`\n🌐 Validating menu: "${menuLabel}"`);
-
-    if (!menuHref) {
-      console.warn(`⚠ Menu "${menuLabel}" has no valid URL. Skipping.`);
-      continue;
-    }
-
-    let menuPage: Page | null = null;
-
-    try {
-      menuPage = await this.page.context().newPage();
-      await menuPage.goto(menuHref, { waitUntil: "domcontentloaded", timeout: 120000 });
-
-      // ✅ Special case: validate whether the "Search" menu opens the search field
-      if (/search/i.test(menuLabel)) {
-        try {
-          await this.resortsSearchInput.waitFor({ state: "visible", timeout: 2000 });
-          console.log(`✓ Search menu validated: campo de busca visível`);
-        } catch {
-          console.warn(`⚠ Search menu não abriu o campo de busca`);
-        }
-      } else {
-        await validateTitleContains(menuPage, menuLabel);
-      }
-
-      const sublinks = menu.sublinks || [];
-      console.log(`📁 Menu "${menuLabel}" → Found ${sublinks.length} sublinks`);
-
-      if (sublinks.length === 0) {
-        await menuPage.close();
+    for (const { main, sublinks } of menus) {
+      if (/^search/i.test(main.label)) {
+        await expect(this.searchButton.first(), 'a pesquisa deve estar disponível').toBeVisible();
         continue;
       }
-
-      const allSublinks: Array<{ label: string; href: string }> = [];
-      const seen = new Map<string, string>();
-
-      for (const s of sublinks) {
-        const full = this.actions.extractFullUrlFromString(s.href);
-        if (!full) continue;
-
-        if (seen.has(full)) {
-          const duplicateWith = seen.get(full)!;
-          console.warn(`⚠ Duplicate found → "${s.label}" duplicate with "${duplicateWith}" (URL: ${full})`);
-          if (!duplicatesSummary[menuLabel]) duplicatesSummary[menuLabel] = [];
-          duplicatesSummary[menuLabel].push({ label: s.label, duplicateWith, url: full });
-        } else {
-          seen.set(full, s.label);
-        }
-
-        allSublinks.push({ label: s.label || full, href: full });
-      }
-
-      const subPage = await this.page.context().newPage();
-      for (const s of allSublinks) {
-        try {
-          await subPage.goto(s.href, { waitUntil: "domcontentloaded", timeout: 90000 });
-          await validateTitleContains(subPage, s.label);
-          console.log(`      ✓ Submenu validated: ${s.label}`);
-        } catch (err: any) {
-          console.error(`❌ Submenu "${s.label}" failed → ${err?.message || err}`);
-        }
-      }
-      await subPage.close().catch(() => null);
-    } finally {
-      if (menuPage) await menuPage.close().catch(() => null);
+      // Um menu sem URL é válido quando serve apenas para abrir um submenu.
+      const links: LinkItem[] = !main.href && sublinks.length > 0 ? sublinks : [main, ...sublinks];
+      failures.push(...await checker.check(`Menu ${main.label}`, links));
     }
+
+    expect(failures, failures.join('\n')).toEqual([]);
   }
 
-  console.log(`\n📊 DUPLICATES SUMMARY:`);
-  if (Object.keys(duplicatesSummary).length === 0) {
-    console.log(`✅ No duplicates found.`);
-  } else {
-    for (const [menu, duplicates] of Object.entries(duplicatesSummary)) {
-      console.log(`\nMenu: ${menu}`);
-      duplicates.forEach(d => {
-        console.log(`  - "${d.label}" duplicate with "${d.duplicateWith}" (URL: ${d.url})`);
-      });
-    }
-  }
-}
-
-
-
-
-
-
-
-  // VALIDATIONS: Validates all items in the footer.
+  // VALIDATIONS: opens every footer link and fails with the full list of problems.
   async validateFooterItems(): Promise<void> {
-    const duplicatesSummary: Array<{ label: string; duplicateWith: string; url: string }> = [];
+    const items = this.page.locator('li.footer-list__item');
+    await expect(items.first(), 'o rodapé deve ter itens').toBeAttached();
 
-    const validateTitleContains = async (page: Page, label: string): Promise<boolean> => {
-      const normalize = (txt: string) =>
-        txt.toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/[^a-z0-9\s]/gi, " ")
-          .trim();
+    const links: LinkItem[] = await items.evaluateAll((elements) => elements
+      .map((li) => li.querySelector('a'))
+      .filter((a) => a !== null)
+      .map((a) => ({ label: a.textContent?.trim() ?? '', href: a.getAttribute('href') })));
+    expect(links.length, 'o rodapé deve ter links').toBeGreaterThan(0);
 
-      const normalizedLabel = normalize(label);
-
-      try {
-        const h1TextRaw = await page.locator("h1").first().innerText();
-        const h1Text = normalize(h1TextRaw);
-
-        const labelWords = normalizedLabel.split(/\s+/).filter(w => w.length > 2);
-        const anyWordFound = labelWords.some(w => h1Text.includes(w));
-
-        if (anyWordFound) {
-          console.log(`✓ Valid title for footer item "${label}" → "${h1TextRaw}"`);
-          return true;
-        }
-      } catch { }
-
-      console.warn(`⚠ No match found in <h1> for footer item: "${label}"`);
-      return false;
-    };
-
-    // ✅ Captures all items from the footer
-    const footerItems = await this.page.$$eval('//li[@class="footer-list__item"]', (items) => {
-      return items.map((li) => {
-        const anchor = li.querySelector('a');
-        return {
-          label: anchor?.textContent?.trim() || li.textContent?.trim() || '',
-          href: anchor?.getAttribute('href') || null
-        };
-      });
-    });
-
-    console.log(`🌐 Validating ${footerItems.length} footer items`);
-
-    const seen = new Map<string, string>();
-
-    for (const f of footerItems) {
-      const fullUrl = this.actions.extractFullUrlFromString(f.href);
-      if (!fullUrl) {
-        console.warn(`⚠ Footer item "${f.label}" has no valid URL. Skipping.`);
-        continue;
-      }
-
-      if (seen.has(fullUrl)) {
-        const duplicateWith = seen.get(fullUrl)!;
-        console.warn(`⚠ Duplicate found → "${f.label}" duplicate with "${duplicateWith}" (URL: ${fullUrl})`);
-        duplicatesSummary.push({ label: f.label, duplicateWith, url: fullUrl });
-      } else {
-        seen.set(fullUrl, f.label);
-      }
-
-      // ✅ Before opening a new tab, scroll down to the item in the footer.
-      try {
-        const locator = this.page.locator(`//li[@class="footer-list__item"] >> text=${f.label}`);
-        await locator.scrollIntoViewIfNeeded();
-        await this.page.waitForTimeout(500); // pequena pausa para ver o scroll
-      } catch {
-        console.warn(`⚠ Could not scroll to footer item "${f.label}"`);
-      }
-
-      // ✅ Opens a new tab to validate each item in the footer.
-      let footerPage: Page | null = null;
-      try {
-        footerPage = await this.page.context().newPage();
-        await footerPage.goto(fullUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
-        await validateTitleContains(footerPage, f.label);
-        console.log(`✓ Footer item validated: ${f.label}`);
-      } catch (err: any) {
-        console.error(`❌ Footer item "${f.label}" failed → ${err?.message || err}`);
-      } finally {
-        if (footerPage) await footerPage.close().catch(() => null);
-      }
-    }
-
-    console.log(`\n📊 FOOTER DUPLICATES SUMMARY:`);
-    if (duplicatesSummary.length === 0) {
-      console.log(`✅ No duplicates found in footer.`);
-    } else {
-      duplicatesSummary.forEach(d => {
-        console.log(`  - "${d.label}" duplicate with "${d.duplicateWith}" (URL: ${d.url})`);
-      });
-    }
+    const failures = await new LinkChecker(this.page).check('Rodapé', links);
+    expect(failures, failures.join('\n')).toEqual([]);
   }
 
-async validateCarouselHome() {
-  await expect(this.tituloHomePage).toBeVisible();
-
-  const txtTituloHomePage = await this.tituloHomePage.innerText();
-  expect(txtTituloHomePage).toContain('Welcome To The Home Of Ski');  //criar parametro
-  console.log(`Homepage Title Text: ${txtTituloHomePage}`);
-
-  
-
-
-}
-
-
-  // EXTRAS: Performs a simple search by resort category and waits for results.
-
-  async searchFor(query: string): Promise<void> {
-    // Click and fill in the resorts input.
-    await this.resortsSearchInput.click();
-    await this.resortsSearchInput.fill(query);
-
-    // Send the search
-    await this.page.keyboard.press('Enter');
-
-    // It attempts to detect a common results/suggestions panel.
-    const possibleSelectors = [
-      'ul[role="listbox"]',
-      '.search-results',
-      '.search-autocomplete',
-      '.results-list',
-      '.searchResults',
-      '.autosuggest'
-    ];
-
-    for (const sel of possibleSelectors) {
-      try {
-        const locator = this.page.locator(sel).first();
-        if (await locator.count() > 0) {
-          await locator.waitFor({ state: 'visible', timeout: 5000 });
-          return;
-        }
-      } catch {
-        // Ignore and try the next selector.
-      }
-    }
-
-    // Fallback: Please wait a short time for the AJAX result to load.
-    await this.page.waitForTimeout(1000);
+  async validateCarouselHome(): Promise<void> {
+    await expect(this.tituloHomePage).toBeVisible();
+    await expect(this.tituloHomePage).toContainText(/ski/i);
   }
 
-  // Retrieves representative text from search results.
-  async getSearchResults(): Promise<string> {
-    const candidates = [
-      'ul[role="listbox"] li',
-      '.search-results .result, .search-results li',
-      '.search-autocomplete li',
-      '.results-list li',
-      '.autosuggest li'
-    ];
-
-    for (const sel of candidates) {
-      try {
-        const locator = this.page.locator(sel).first();
-        if (await locator.count() > 0) {
-          const txt = (await locator.textContent({ timeout: 3000 })) || '';
-          if (txt.trim().length > 0) return txt.trim();
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    // Last resort: return the current value of the search input.
-    try {
-      const val = await this.resortsSearchInput.inputValue();
-      return val || '';
-    } catch {
-      return '';
-    }
-  }
-
-  // clickMenu: clicks on the main menu and optionally on submenus (specific to the site's HTML structure)
+  // clickMenu: clicks a menu, or one of its submenus, and confirms the destination.
   async clickMenu(menuName: string, subMenuName?: string): Promise<void> {
-    console.log(`🔍 Iniciando processo para clicar no menu: "${menuName}"${subMenuName ? ` e submenu: "${subMenuName}"` : ''}`);
-
-    console.log(`➡️ Localizando menu principal com texto: "${menuName}"`);
-    const menuButton = this.page.locator(`li.menu-list__item > a.menu-list__item-link:has-text("${menuName}")`);
-
-    const menuCount = await menuButton.count();
-    console.log(`📊 Found ${menuCount} elements for menu "${menuName}"`);
-    if (menuCount === 0) {
-      console.error(`❌ Menu "${menuName}" not found.`);
+    const menu = this.page.locator(`li.menu-list__item > a.menu-list__item-link:has-text("${menuName}")`);
+    if (!subMenuName) {
+      await this.clickAndConfirmDestination(menu);
       return;
     }
 
-    if (!subMenuName) {
-      console.log(`✅ Nenhum submenu informado. Clicando diretamente no menu "${menuName}"`);
-      await menuButton.click();
-      console.log(`✓ Clicou no menu: ${menuName}`);
-    } else {
-      console.log(`➡️ Submenu informado: "${subMenuName}". Preparando para abrir submenu...`);
-      await menuButton.hover();
-      console.log(`⏳ Waiting 500ms to ensure submenu loads`);
-      await this.page.waitForTimeout(500);
-
-      console.log(`➡️ Localizando submenu com texto: "${subMenuName}"`);
-      const subMenuLink = this.page.locator(`.submenu-list__block-item a:has-text("${subMenuName}")`);
-
-      const subMenuCount = await subMenuLink.count();
-      console.log(`📊 Found ${subMenuCount} elements for submenu "${subMenuName}"`);
-      if (subMenuCount === 0) {
-        console.error(`❌ Submenu "${subMenuName}" not found inside "${menuName}".`);
-        return;
-      }
-
-      console.log(`✅ Submenu encontrado. Clicando no submenu "${subMenuName}"`);
-      await subMenuLink.click();
-      console.log(`✓ Clicou no submenu: ${subMenuName} dentro do menu: ${menuName}`);
-    }
-
-    console.log(`🏁 Processo concluído para menu "${menuName}"${subMenuName ? ` e submenu "${subMenuName}"` : ''}`);
+    await menu.hover();
+    const subMenu = this.page.locator(`.submenu-list__block-item a:has-text("${subMenuName}")`);
+    await expect(subMenu, `submenu "${subMenuName}"`).toBeVisible();
+    await this.clickAndConfirmDestination(subMenu);
   }
 
+  private async clickAndConfirmDestination(link: Locator): Promise<void> {
+    const href = await link.getAttribute('href');
+    expect(href, 'o link deve ter URL').toBeTruthy();
+    const target = new URL(href!, this.page.url()).pathname;
+
+    await link.click();
+    await expect.poll(() => new URL(this.page.url()).pathname, { timeout: 30_000 }).toBe(target);
+  }
 }
