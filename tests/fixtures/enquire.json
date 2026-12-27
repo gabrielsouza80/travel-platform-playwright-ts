@@ -1,5 +1,5 @@
 {
-  "introText": "Let our ski experts find your perfect ski holiday at the best price. With deep resort knowledge and access to thousands of holiday options, we'll handle every detail of your booking — so all you have to do is count down the days.",
+  "introText": "one of our advisers will be in touch promptly",
   "invalidEmailText": "Please enter a valid email address",
   "emptyEmailText": "The Email field is required.",
   "invalidPhoneText": "Please enter a valid phone number",
@@ -7,5 +7,4 @@
   "invalidNameText": "Invalid character(s) entered. Please try again.",
   "emptyFirstNameText": "The First Name field is required.",
   "emptyLastNameText": "The Last Name field is required."
-
 }

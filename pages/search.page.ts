@@ -1,6 +1,6 @@
 ﻿import { Page, Locator, expect } from '@playwright/test';
 import { HelperBase } from './utils/HelperBase';
-import testdata from '../tests/fixtures/testdata.json';
+import testdata from '../support/testdata';
 
 export class SearchPage extends HelperBase {
   constructor(page: Page) { super(page) }
@@ -337,20 +337,10 @@ export class SearchPage extends HelperBase {
    * Clicks the "Book Online" button on the first search result
    */
   async clickFirstBookOnline(): Promise<void> {
-    try {
-      // Ensure results are visible before clicking the CTA
-      await this.searchResults.first().waitFor({ state: 'visible' }).catch(() => { });
-
-      // Click the first visible "Book Online" button
-      await this.firstBookOnlineBtn.scrollIntoViewIfNeeded().catch(() => { });
-      await this.firstBookOnlineBtn.click();
-
-      // Allow page to settle/navigate
-      await this.page.waitForLoadState('domcontentloaded').catch(() => { });
-      this.logInfo('✓ Clicked first Book Online');
-    } catch (error) {
-      this.logInfo(`❌ Error clicking first Book Online: ${error}`);
-    }
+    await this.searchResults.first().waitFor({ state: 'visible' });
+    await this.firstBookOnlineBtn.click();
+    await this.page.waitForLoadState('domcontentloaded');
+    this.logInfo('✓ Clicked first Book Online');
   }
 
   /** Select nights from the duration dropdown (Bootstrap-Select) */

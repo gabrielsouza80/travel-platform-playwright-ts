@@ -3,7 +3,7 @@
 
 import { Page, Locator, expect } from '@playwright/test';
 import type { MenuSnapshot, SubLinkSnapshot } from '../components.page';
-import testdata from '../../tests/fixtures/testdata.json';
+import testdata from '../../support/testdata';
 
 type LogLevel = 'minimal' | 'verbose';
 

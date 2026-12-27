@@ -4,7 +4,7 @@ import { HelperBase } from './utils/HelperBase';
 export class TravelOptionsPage   extends HelperBase {
   constructor(page: Page) { super(page) }
 
-  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="Travel Platform"]') }).first();
+  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="logo" i], img[src*="logo" i]') }).first();
 
   readonly flightsSection: Locator = this.page.locator('//h1[contains(@class,"sob-page-header sob-h1-title")][text()="Travel Details"]')
   readonly defaultFlightOption: Locator = this.page.locator('text=/Flight Option \\(Default\\)').first();

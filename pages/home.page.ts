@@ -1,3 +1,4 @@
+import { site } from '../support/site';
 import { Page, Locator, expect } from '@playwright/test';
 import { HelperBase } from './utils/HelperBase';
 
@@ -54,7 +55,7 @@ export class HomePage extends HelperBase {
   // ============================
   // INLINE SECTIONS LOCATORS
   // ============================
-  readonly whyBookHeading = this.page.getByRole('heading', { name: /why book with Travel Platform/i });
+  readonly whyBookHeading = this.page.getByRole('heading', { name: `Why book with ${site.brand}` });
   readonly popularHolidaysHeading = this.page.getByRole('heading', { name: /popular ski holidays/i });
 
   // ============================
@@ -102,7 +103,7 @@ export class HomePage extends HelperBase {
     this.logInfo("✓ CTA clicked");
 
     // Return to homepage
-    await this.page.goto("https://example.com/", { waitUntil: "domcontentloaded" });
+    await this.page.goto(site.baseURL, { waitUntil: "domcontentloaded" });
 
     // Move to next slide (if not last)
     if (index < total - 1) {
@@ -251,12 +252,8 @@ export class HomePage extends HelperBase {
 
     await this.scrollIntoView(countryLink);
 
-    try {
-      await this.openAndValidateUrl(url, new RegExp(url, "i"));
-      this.logInfo("✓ Country banner navigation OK");
-    } catch (err: any) {
-      this.logInfo(`❌ Navigation failed: ${err?.message || err}`);
-    }
+    await this.openAndValidateUrl(url, new RegExp(url, "i"));
+    this.logInfo("✓ Country banner navigation OK");
 
     this.logDivider();
   }
@@ -266,8 +263,7 @@ export class HomePage extends HelperBase {
 
     for (const banner of banners) {
       if (!banner.url) {
-        this.logInfo(`⚠ Skipping invalid banner: ${banner.label}`);
-        continue;
+        throw new Error(`Country banner without a URL: ${banner.label}`);
       }
 
       await this.validateSingleCountryBanner(banner.label, banner.url);

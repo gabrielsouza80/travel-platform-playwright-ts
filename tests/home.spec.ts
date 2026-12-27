@@ -1,5 +1,5 @@
 import { test } from '../support/baseTest';
-import testData from './fixtures/testdata.json';
+import testData from '../support/testdata';
 
 // ================================================================
 // Test Suite: Home Page
@@ -180,7 +180,7 @@ test.describe('Home Page', () => {
   // This test validates inline links inside two current Home Page sections.
   test('TC05 — Validate Inline Links in Sections', async ({ pm }, testInfo) => {
 
-    await test.step('Validate inline links inside the "Why book with Travel Platform?" section', async () => {
+    await test.step('Validate inline links inside the "Why book with us" section', async () => {
       await pm.onHomePage().validateWhyBookLinksList();
     });
 

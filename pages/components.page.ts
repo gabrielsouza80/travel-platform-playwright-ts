@@ -1,3 +1,4 @@
+import { site } from '../support/site';
 import { Page, expect } from '@playwright/test';
 import { HelperBase } from './utils/HelperBase';
 
@@ -70,7 +71,7 @@ export class ComponentsPage extends HelperBase {
 
     async validateHeaderLogoRedirect(): Promise<void> {
 
-        await expect(this.page).toHaveURL(/Travel Platform\.com/);
+        await expect(this.page).toHaveURL(site.baseURL);
         this.logInfo(`✓ Redirected to homepage → ${this.page.url()}`);
         this.logDivider();
     }
@@ -288,7 +289,7 @@ export class ComponentsPage extends HelperBase {
     async validateCustomerPortalDestination(): Promise<void> {
         const href = await this.btnAccessCustomerPortal.getAttribute('href');
         expect(href).toBeTruthy();
-        expect(new URL(href!).hostname).toBe('example.com');
+        expect(`.${new URL(href!).hostname}`.endsWith(`.${site.domain}`), 'o portal deve pertencer ao domínio do site').toBe(true);
     }
 
     // ============================================================
@@ -548,7 +549,7 @@ export class ComponentsPage extends HelperBase {
             label: i.label,
             url: i.href,
             absoluteUrl: i.href
-                ? new URL(i.href, "https://example.com/").toString()
+                ? new URL(i.href, site.baseURL).toString()
                 : null,
             sectionId: i.sectionId,
         }));

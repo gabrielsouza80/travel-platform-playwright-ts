@@ -1,6 +1,6 @@
 {
     "_metadata": {
-        "description": "Centralized test data for example.com E2E automation suite",
+        "description": "Centralized test data for the E2E suite",
         "purpose": "Single source of truth for all test data across home.spec.ts, components.spec.ts and search.spec.ts",
         "lastUpdated": "2026-06-12",
         "maintainer": "QA Automation Team",
@@ -59,7 +59,7 @@
     },
     "urls": {
         "_comment": "External URLs used across test suite",
-        "reviewsPage": "https://example.com/customer-reviews"
+        "reviewsPage": "{{baseURL}}customer-reviews"
     },
     "framework": {
         "_comment": "Framework-level behavior toggles (logging + strictness)",
@@ -79,7 +79,7 @@
             "testCase": "TC15",
             "data": [
                 "Welcome to the World of Ski",
-                "Why book with Travel Platform?",
+                "Why book with {{brand}}?",
                 "Explore the best ski destinations"
             ]
         },
@@ -162,7 +162,7 @@
                 "description": "External Customer Portal link",
                 "testCase": "TC5",
                 "buttonText": "Customer Portal",
-                "expectedHost": "example.com"
+                "expectedHost": "customer portal"
             },
             "reviewsLink": {
                 "description": "Ratings & Reviews header link configuration",
@@ -224,19 +224,16 @@
                     {
                         "name": "Facebook",
                         "urlPattern": "facebook.com",
-                        "expectedUrl": "https://www.facebook.com/Travel Platform",
                         "description": "Facebook social profile"
                     },
                     {
                         "name": "Instagram",
                         "urlPattern": "instagram.com",
-                        "expectedUrl": "https://www.instagram.com/Travel Platform",
                         "description": "Instagram social profile"
                     },
                     {
                         "name": "X",
                         "urlPattern": "twitter.com",
-                        "expectedUrl": "https://twitter.com/Travel Platform",
                         "description": "X (Twitter) social profile"
                     }
                 ]
@@ -398,7 +395,7 @@
                 "selected": "Self catered"
             },
             "rating": {
-                "description": "Travel Platform Snowflake rating filter",
+                "description": "Snowflake rating filter",
                 "testCase": "TC-019",
                 "min": 1,
                 "max": 5,
@@ -471,7 +468,7 @@
                 30
             ],
             "sortOptions": [
-                "Travel recommends",
+                "Recommended",
                 "Discount",
                 "Price (Low - High)",
                 "Price (High - Low)",

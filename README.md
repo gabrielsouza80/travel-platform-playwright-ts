@@ -1,154 +1,62 @@
-# travel-platform-playwright-ts
-End-to-end QA project for Travel Platform's public production website using Playwright and TypeScript.
+# Travel Platform: Playwright + TypeScript
 
-🏔️ **Automated QA Project – Travel Platform**
-This repository presents an end-to-end QA case study based on the holiday booking website **Travel Platform**:  
-🔗 [https://example.com/](https://example.com/)
+Testes end-to-end de uma plataforma de reservas de viagens de ski. O nome e o endereço do cliente foram omitidos.
 
----
+Projeto desenvolvido em colaboração com um colega de equipa.
 
-## 🎯 Purpose
-Demonstrate the ability to plan, organize, and execute **automated end-to-end tests** for a holiday booking platform, following professional QA practices with Playwright and TypeScript.
+## O que é testado
 
----
+| Área | Testes | O que cobre |
+| --- | --- | --- |
+| Pesquisa | 29 | Noites, países, viajantes, alojamento, classificação, área de ski, paginação e limpeza de filtros |
+| Cabeçalho e rodapé | 11 | Menus, contactos, favoritos, portal do cliente, avaliações, selos e redes sociais |
+| Pedido de informação | 10 | Campos obrigatórios e validação de email, telefone e nome |
+| Página inicial | 6 | Títulos, países, carrossel, links e responsividade |
+| Página inicial em telemóvel | 6 | Os mesmos pontos em ecrã de telemóvel |
 
-## 📋 Activities Performed
-✅ Implemented Page Object Model (POM) for maintainable automation  
-🧠 Defined test scenarios for the main user flows (search, filter, results, booking)  
-🧾 Wrote automated test cases covering both positive and boundary scenarios  
-🔍 Reviewed the live DOM through Playwright MCP and updated selectors and assertions on 12 June 2026
-🐞 Validated public functionality without submitting enquiries, creating bookings, or making payments
-📄 Structured documentation for technical and non-technical readers
+São 62 testes. Com os três browsers de computador e os dois perfis de telemóvel, dão 180 execuções.
 
----
+## Como está organizado
 
-## 🧪 Test Coverage
-- Homepage loading and UI elements validation  
-- Header, footer, favourites, customer portal, reviews, trust seals, and social links
-- Search for holidays by duration, destination, and number of guests
-- Apply accommodation, board, rating, feature, ski area, and resort filters
-- Results page validation and navigation  
-- Enquiry form field and client-side validation
-
-The active suites cover public, read-only flows. Legacy booking page objects remain in the repository but are not part of the active test suites because the target is a production site.
-
-## Production Safety
-- Tests use normal Playwright interactions. The project does not implement stealth, CAPTCHA bypass, fingerprint spoofing, or anti-bot evasion.
-- Execution is serialized with one worker and no automatic retries to keep production traffic predictable.
-- Do not use real customer data. Do not submit enquiry, booking, login, or payment forms.
-- Selectors and expected content were checked against the live site through MCP on 12 June 2026 and may require maintenance when the site changes.
-
----
-
-## 🧰 Tools Used
-- **Playwright** – test automation framework  
-- **TypeScript** – typed scripting for maintainability  
-- Node.js – project runtime  
-- HTML reports (Playwright Test Reporter)  
-- Screenshots for test evidence  
-
----
-
-## 📁 Repository Structure
+```text
+tests/           cenários
+tests/fixtures/  dados de teste
+pages/           Page Objects, um por página
+pages/utils/     ações comuns, gestor de páginas e gerador de dados
+support/         fixture base e dados do ambiente
 ```
-├── tests/ # End-to-end test scripts
-│ ├── search.spec.ts
-│ ├── home.spec.ts
-│ ├── home.mobile.spec.ts
-│ ├── components.spec.ts
-│ └── enquire.spec.ts
-├── pages/ # Page Objects
-│ ├── home.page.ts
-│ ├── search.page.ts
-│ ├── components.page.ts
-│ └── enquire.page.ts
-├── playwright.config.ts # Playwright configuration
-├── package.json # Node.js project dependencies
-├── tsconfig.json # TypeScript configuration
-└── README.md # Project documentation
-```
----
 
-## ▶️ How to Run the Tests
+## Como correr
 
-1. Clone the repository:
-git clone https://github.com/gabrielsouza80/travel-platform-playwright-ts
- cd travel-platform-playwright-ts
+O endereço e o nome do site não estão no código. São definidos em variáveis de ambiente:
 
-2. Install dependencies:
-npm install
+- `BASE_URL`: endereço do site (obrigatório)
+- `BRAND_NAME`: nome que aparece nos títulos da página
 
-3. Install browsers:
+```bash
+npm ci
 npx playwright install
-
-4. Run all tests:
-```bash
-npx playwright test
-```
-
-5. Run tests with UI:
-```bash
-npx playwright test --ui
-```
-
-6. Show HTML report:
-```bash
+BASE_URL=https://endereco-do-site BRAND_NAME="Nome do site" npx playwright test --project=chromium
 npx playwright show-report
 ```
 
----
+No PowerShell: `$env:BASE_URL="https://endereco-do-site"; $env:BRAND_NAME="Nome do site"; npx playwright test`
 
-## 🧾 Generate a single-file Allure report
-If you want a single self-contained HTML file with the Allure report (handy to attach to issues), you can use the included helper script.
+Relatório Allure: `npm run allure:generate` e depois `npm run allure:open`.
 
-1. Produce the Allure HTML report (this writes `allure-report/`):
-```bash
-npm run allure:generate
-```
+## CI
 
-2. Create a single-file HTML (`allure-report-single.html`) by inlining CSS/JS/assets:
-```bash
-npm run allure:single
-```
+Cada push verifica os tipos e a lista de testes, sem abrir o site. Os testes E2E correm apenas manualmente, com os valores guardados em secrets.
 
-3. Open the single file in your browser:
-```bash
-start allure-report-single.html    # Windows (PowerShell/CMD)
-open allure-report-single.html     # macOS
-xdg-open allure-report-single.html # Linux
-```
+## Cuidados com o site em produção
 
----
+- Um worker e sem repetições automáticas, para manter o tráfego baixo.
+- Os testes não fazem reservas nem pagamentos.
+- O formulário de pedido só é submetido vazio ou com dados inválidos, para verificar as mensagens de erro.
 
-## 🧾 Optional: Allure Report
-This project also supports generating an Allure report from Playwright results.
+## Limitações conhecidas
 
-1. Install the dev dependencies (already added to package.json):
-```bash
-npm install
-```
-
-2. Run tests while producing Allure results:
-```bash
-npx playwright test --reporter=allure-playwright
-```
-
-3. Generate the Allure report (output folder `allure-report`):
-```bash
-npx allure generate allure-results --clean -o allure-report
-```
-
-4. Open the generated report in your browser:
-```bash
-npx allure open allure-report
-```
-
-You can also use the included npm scripts:
-- `npm run test:allure` — run tests with Allure reporter and HTML reporter
-- `npm run allure:generate` — generate the report
-- `npm run allure:open` — open the report
-
-
-👤 Author
-Gabriel Souza – QA Automation Engineer
-Technologies: Playwright · TypeScript · Node.js · End-to-End Automation
+- Os seletores e textos foram revistos em junho de 2026 e podem precisar de manutenção se o site mudar.
+- O teste de ordenação confirma que há resultados, mas ainda não verifica a ordem dos preços.
+- Alguns passos da pesquisa registam avisos em vez de falhar. Com `STRICT_WARNINGS=1`, os avisos fazem o teste falhar.
+- As páginas da reserva têm Page Objects, mas os testes desse percurso estão desativados.

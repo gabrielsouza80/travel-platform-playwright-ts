@@ -4,7 +4,7 @@ import { HelperBase } from './utils/HelperBase';
 export class ExtrasPage   extends HelperBase {
   constructor(page: Page) { super(page) }
 
-  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="Travel Platform"]') }).first();
+  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="logo" i], img[src*="logo" i]') }).first();
 
   readonly adult1Dropdown: Locator = this.page.locator('text=Adult 1').first().locator('..').locator('select, [role="combobox"]');
   readonly adult2Dropdown: Locator = this.page.locator('text=Adult 2').first().locator('..').locator('select, [role="combobox"]');

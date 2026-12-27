@@ -1,5 +1,5 @@
 import { test, expect } from '../support/baseTest';
-import testData from './fixtures/testdata.json';
+import testData from '../support/testdata';
 
 // ============================================================
 // E2E TESTS (Legacy - Currently Disabled)
@@ -453,7 +453,7 @@ test.describe('Search and Filters — Ski Holidays', () => {
   });
 
   // TC-013: Validates sorting functionality
-  test('TC-013 — Validate sorting (Travel recommends → Price Low to High)', async ({ pm }, testInfo) => {
+  test('TC-013 — Validate sorting (Recommended → Price Low to High)', async ({ pm }, testInfo) => {
     const resultsData = testData.searchPage.resultsDisplay;
     const sortOption = resultsData.sortOptions[2]; // "Price (Low - High)"
 
@@ -635,7 +635,7 @@ test.describe('Search and Filters — Ski Holidays', () => {
 
   // ============================================================
   // GROUP 10 – Rating Filter Tests (TC-019)
-  // Tests Travel Platform Snowflake rating filtering
+  // Tests Snowflake rating filtering
   // ============================================================
 
   // TC-019: Validates rating filter (5 snowflakes)

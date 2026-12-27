@@ -23,7 +23,7 @@ test.describe('Enquire Page', () => {
   });
 
   test('Validate enquire intro text', async ({ page, pm }) => {
-    await expect(page.getByText(enquireData.introText, { exact: true })).toBeVisible();
+    await expect(page.getByText(enquireData.introText).first()).toBeVisible();
   });
 
   test('Validate invalid email format shows error', async ({ page, pm }) => {

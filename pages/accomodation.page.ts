@@ -4,7 +4,7 @@ import { HelperBase } from './utils/HelperBase';
 export class AccommodationPage  extends HelperBase {
   constructor(page: Page) { super(page) }
 
-  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="Travel Platform"]') }).first();
+  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="logo" i], img[src*="logo" i]') }).first();
 
   readonly main: Locator = this.page.locator('.main.body-additional-bottom-margin');
   readonly confirmNumberOfPeopleBtn: Locator = this.page.getByRole('button', { name: /Confirm Number of People/i });

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { site } from './support/site';
 
 export default defineConfig({
   testDir: './tests',
@@ -26,7 +27,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
 
     // Base URL
-    baseURL: 'https://example.com/',
+    baseURL: site.baseURL,
 
     // Specific timeouts
     actionTimeout: 90_000,
@@ -37,7 +38,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chromium'] },
+      use: { ...devices['Desktop Chrome'] },
       testIgnore: /.*\.mobile\.spec\.ts/,
     },
     {
@@ -72,8 +73,8 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['allure-playwright'],
-    ['junit', { outputFile: 'results.xml' }],
-    ['html', { outputFolder: 'my-report', open: 'never' }]
+    ['junit', { outputFile: 'test-results/results.xml' }],
+    ['html', { outputFolder: 'playwright-report', open: 'never' }]
   ],
 
   outputDir: 'test-results/',

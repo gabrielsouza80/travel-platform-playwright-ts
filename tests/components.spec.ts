@@ -1,5 +1,5 @@
 import { test, expect } from '../support/baseTest';
-import testData from './fixtures/testdata.json';
+import testData from '../support/testdata';
 
 // ================================================================
 // Test Suite: Componets Page

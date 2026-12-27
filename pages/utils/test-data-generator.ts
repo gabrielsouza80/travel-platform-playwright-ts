@@ -1,5 +1,5 @@
 /**
- * Random data generator for Travel Platform tests
+ * Random data generator for the tests
  */
 
 /**

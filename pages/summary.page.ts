@@ -4,7 +4,7 @@ import { HelperBase } from './utils/HelperBase';
 export class SummaryPage    extends HelperBase {
   constructor(page: Page) { super(page) }
 
-  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="Travel Platform"]') }).first();
+  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="logo" i], img[src*="logo" i]') }).first();
 
   readonly roomsAndBoardSection: Locator = this.page.locator('text=/Room\\(s\\) & Board/');
   readonly flightsSection: Locator = this.page.locator('text=Flights').first();

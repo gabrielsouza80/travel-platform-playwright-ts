@@ -1,6 +1,6 @@
 import {test as base, expect} from '@playwright/test';
 import { PageManager } from '../pages/utils/PageManager';
-import testdata from '../tests/fixtures/testdata.json';
+import testdata from './testdata';
 
 type Fixtures = {
   pm: PageManager;
@@ -41,5 +41,3 @@ export const test = base.extend<Fixtures>({
   },
 });
 export { expect };
-
-// Extending the base test to include a page manager or other utilities can be done here

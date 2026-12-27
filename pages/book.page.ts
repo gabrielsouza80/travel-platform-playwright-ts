@@ -4,7 +4,7 @@ import { HelperBase } from './utils/HelperBase';
 export class PeopleAndContactDetailsPage extends HelperBase {
   constructor(page: Page) { super(page) }
 
-  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="Travel Platform"]') }).first();
+  readonly logoLink: Locator = this.page.locator('a[href="/"]').filter({ has: this.page.locator('img[alt*="logo" i], img[src*="logo" i]') }).first();
   readonly bookingConfirmationSection: Locator = this.page.locator('text=/Booking Confirmation|Review Your Booking/i');;
   readonly continueToPaymentBtn: Locator = this.page.getByRole('button', { name: /Continue to Payment|Proceed to Payment/i });
   readonly insuranceCheckbox: Locator = this.page.locator('input[type="checkbox"][id*="insurance"]').first();
